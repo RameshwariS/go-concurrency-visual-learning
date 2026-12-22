@@ -18,19 +18,29 @@ const error = (body: string) => { try { go(`func main() {\n${body}\n}`); } catch
 describe("explains what it can't read", () => {
   test.each([
     ["\tch <- 1", "2: `ch` is not declared."],
-    ["\tch := make(chan int)\n\tch < 1", "3: This line has no effect."],
-    ["\tn := 4", "2: `n` is declared and not used."],
-    ["\tfmt.Printf(\"x\")", "2: `fmt.Printf` is not supported here."],
-    ["\tgo func() {\n\t}", "2: `go` needs a function call, so it has to end with `()`."],
+    ["\tch := make(chan int)\n\tch < 1", "3: To send on `ch`, write `ch <- 1`."],
+    ["\tn := 4", "2: `n` is declared and not used. Go doesn’t allow that, so use it or remove it."],
+    ["\tfmt.Printf(\"x\")", "2: End this text with `\\n`, so that it prints a whole line."],
+    ["\tgo func() {\n\t}", "3: `go` needs a function call, so it has to end with `()`."],
     ["\tfor {", "3: A `{` is never closed."],
     ["\tbreak", "2: `break` has to be inside a loop."],
     ["\tvar wg sync.WaitGroup\n\twg.Go(1)", "3: `wg.Go` takes `func() { ... }`."],
-    ["\tswitch 1 {\n\t}", "2: `switch` is not supported here."],
-    ["\tch := make(chan int)\n\tfmt.Println(ch)", "3: `ch` can't be used as a value here."],
+    ["\tch < 1", "2: `ch` is not declared."],
+    ["\tfmt.Printn(1)", "2: There is no `fmt.Printn`. Did you mean `fmt.Println`?"],
+    ["\tcount := 1\n\tfmt.Println(cuont)", "3: `cuont` is not declared. Did you mean `count`?"],
+    ["\tch = make(chan int)", "2: `ch` doesn’t exist yet. Use `:=` to make it."],
+    ["\tvar mu sync.RWMutex\n\tmu.RLock()", "2: The sandbox doesn’t have `sync.RWMutex`. Use a `sync.Mutex` instead. It keeps readers out too, so it’s just as safe."],
+    ["\tm := map[string]int{}\n\tfmt.Println(m)", "2: The sandbox doesn’t have maps. Use separate variables instead."],
+    ["\tfmt.Printf(\"%d\\n\", \"a\")", "2: `%d` is for a whole number, but `\"a\"` is a `string`. `%v` works for everything."],
+    ["\tfmt.Println(\"hi\"", "2: Expected `)` to close the call but found the end of the line."],
+    ["\tfmt.Println(\"hi)", "2: This text never ends. It needs a `\"` at the end too."],
+    ["\tx := 0\n\tfor range 2 {\n\t\tdefer fmt.Println(x)\n\t}", "4: A `defer` in a loop waits until the whole function ends, not until the round ends. The sandbox can’t show that. Put the inside of the loop into a function of its own."],
+    ["\tch := make(chan int)\n\tfmt.Println(ch)", "3: The sandbox can’t print a `chan int`. To print a value from it, receive one first: `<-ch`."],
   ])("%j", (body, message) => {
     if (body === "\tfor {") return expect(error(body)).toMatch(/never closed/);
     expect(error(body)).toBe(message);
   });
+  test("a function that starts itself", () => expect(() => go("func f() {\n\tgo f()\n}\n\nfunc main() {\n\tgo f()\n}")).toThrow(/starts itself/));
   test("a program with no main", () => expect(() => go("func other() {\n}")).toThrow(/func main/));
 });
 

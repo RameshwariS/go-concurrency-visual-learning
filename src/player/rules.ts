@@ -23,6 +23,7 @@ export const rules = {
   cancel: "When a channel closes, everyone waiting on it finds out at once.",
   tick: "The clock in this simulation only moves when every goroutine is waiting.",
   default: "A `select` with a `default` case never waits.",
+  len: "This number can be out of date a moment later, because other goroutines keep going.",
   "wg.add": "The counter says how many tasks still have to finish.",
   "wg.done": "Each finished task takes 1 off the counter. It doesn’t need to know about the others.",
   lock: "Between `Lock()` and `Unlock()`, no other goroutine can hold this lock.",

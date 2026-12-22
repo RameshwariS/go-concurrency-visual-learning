@@ -7,7 +7,8 @@ import { color } from "./color";
 import { examples } from "./examples";
 import { fromHash, picksOf, plainGo, toHash } from "./link";
 import { isProblem, MAX_GOROUTINES, nextUp, open, read, survey, wayOf } from "./open";
-import { createBench } from "./store";
+import { challenges } from "./challenges";
+import { createBench, type Bench } from "./store";
 
 const all = Object.values(scenarios) as Scenario[];
 const opened = (code: string, picks?: number[]) => {
@@ -125,4 +126,76 @@ test("cutting an example off at any point never crashes", () => {
 test("names in comments are the ones the lessons use", () => {
   expect(plainGo(go("func main() {\n\tgo func() { //@worker\n\t\tfmt.Println(1)\n\t}()\n}"))).toContain("go func() { // worker");
   expect(defaults(scenarios.handoff)).toEqual({ buffer: "0" });
+});
+
+describe("drafts", () => {
+  const mine = "func main() {\n\tfmt.Println(\"mine\")\n}";
+  const broken = mine.replace("Println", "Printn");
+  const type = (s: Bench, text: string) => { s.edit(text); s.check(); };
+
+  test("a challenge keeps its own draft, and your program stays in reach", () => {
+    const store = createBench();
+    const s = () => store.getState();
+    type(s(), mine);
+    s().take("room");
+    expect(s()).toMatchObject({ challenge: "room", text: challenges.find((c) => c.id === "room")!.code, mine, problem: null });
+    type(s(), broken);
+    s().take("close");
+    expect(s()).toMatchObject({ challenge: "close", mine, problem: null });
+    s().take("room");
+    expect(s()).toMatchObject({ challenge: "room", text: broken, mine });
+    s().load({ code: s().mine!, picks: [] });
+    expect(s()).toMatchObject({ challenge: null, text: mine, mine: null, replaced: null });
+  });
+  test("a draft with a mistake shows its own last version that worked", () => {
+    const store = createBench();
+    const s = () => store.getState();
+    s().take("meet");
+    type(s(), s().text.replace("hi", "hey"));
+    const { source } = s().program;
+    type(s(), s().text.replace("Println", "Printn"));
+    s().take("close");
+    s().take("meet");
+    expect(s().problem).toMatchObject({ line: 5, fix: { label: expect.stringContaining("Println") } });
+    expect(s().program.source).toBe(source);
+  });
+  test("starting over can be taken back, but swapping the answer in and out leaves nothing to bring back", () => {
+    const store = createBench();
+    const s = () => store.getState();
+    const c = challenges.find((c) => c.id === "stage")!;
+    s().take("stage");
+    type(s(), mine);
+    s().swap(c.code);
+    expect(s()).toMatchObject({ text: c.code, replaced: { text: mine, challenge: "stage" } });
+    s().undo();
+    expect(s()).toMatchObject({ text: mine, challenge: "stage", replaced: null });
+    s().swap(c.answer);
+    s().swap(c.code);
+    expect(s().replaced).toBeNull();
+  });
+  test("the store remembers whether the answer was asked for", () => {
+    const store = createBench();
+    const s = () => store.getState();
+    const { code, answer } = challenges.find((c) => c.id === "merge")!;
+    s().take("merge");
+    type(s(), answer);
+    expect(s().shown).toBe(false);
+    s().swap(answer);
+    s().take("wait");
+    expect(s().shown).toBe(false);
+    s().take("merge");
+    expect(s()).toMatchObject({ text: answer, shown: true });
+    s().swap(code);
+    expect(s().shown).toBe(false);
+  });
+  test("an example picked during a challenge doesn’t cost you your program", () => {
+    const store = createBench();
+    const s = () => store.getState();
+    type(s(), mine);
+    s().take("wait");
+    s().load({ code: examples[1].code, picks: [] }, true);
+    expect(s()).toMatchObject({ text: examples[1].code, challenge: null, replaced: { text: mine, challenge: null } });
+    s().undo();
+    expect(s().text).toBe(mine);
+  });
 });

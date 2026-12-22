@@ -1,8 +1,9 @@
-import { compile, isSilent, type Compiled, type Instr } from "./compile";
+import { compile, isSilent, reaches, type Compiled, type Instr } from "./compile";
 import { markRaces } from "./races";
 import type {
   Channel, Choice, Env, Expr, Goroutine, Outcome, Program, Run, SimEvent, Snapshot, Token, Val, Wait, World,
 } from "./types";
+import { Unfit } from "./unfit";
 
 export interface Machine {
   readonly compiled: Compiled;
@@ -68,8 +69,9 @@ const instrOf = (m: Machine, g: Goroutine): Instr | undefined => codeOf(m, g)[g.
 /** Runs control flow, which takes no time, up to the next instruction that does. */
 function settle(m: Machine, g: Goroutine) {
   const code = codeOf(m, g);
-  for (let spins = 0; g.pc < code.length && isSilent(code[g.pc]); spins++) {
-    if (spins > 10_000) throw new Error(`${g.name} loops without doing anything`);
+  const known = (i: Instr) => i.do === "err" && !!m.world.channels[i.ch]?.cause;
+  for (let spins = 0; g.pc < code.length && (isSilent(code[g.pc]) || known(code[g.pc])); spins++) {
+    if (spins > 10_000) throw new Unfit(`\`${g.name}\` loops without doing anything, so there is nothing to show.`);
     const i = code[g.pc];
     if (i.do === "jump") g.pc = i.to;
     else if (i.do === "let") { g.vars[i.name] = value(i.value, g.vars); g.pc++; }
@@ -81,6 +83,12 @@ function settle(m: Machine, g: Goroutine) {
       m.world.timers.push({ due: m.world.now + Number(value(i.ms, g.vars)), does: "fire", ch });
       g.pc++;
     }
+    else if (i.do === "fresh") {
+      const [group, mu] = [m.world.waitGroups[i.what], m.world.mutexes[i.what]];
+      if (group?.count || (mu && mu.holder !== null)) throw new Unfit(`Every round of the loop makes a new \`${i.what}\`, but the old one is still in use. The sandbox can only show one of them, so make it before the loop.`, i.at);
+      g.pc++;
+    }
+    else if (i.do === "err") { g.vars[i.into] = m.world.channels[i.ch].cause!; g.pc++; }
     else if (i.do === "reset") { g.loops[i.slot] = 0; g.pc++; }
     else if (i.do === "unless") g.pc = i.when(g.vars) ? g.pc + 1 : i.to;
     else if (i.do === "count") {
@@ -228,9 +236,17 @@ export function step(m: Machine, move: Move, emit: Emit) {
   }
 
   if ("at" in i) g.at = i.at;
+  /** A loop makes the same channel again. That only works out when nobody can still use the old one. */
+  const replace = (ch: string) => {
+    if (!w.channels[ch]) return;
+    const user = w.goroutines.find((o) => o.id !== g.id && (o.status === "ready" || o.status === "blocked") && reaches(m.compiled.blocks, o.block, o.pc, ch));
+    if (user) throw new Unfit(`This makes a new \`${ch}\` while \`${user.name}\` still uses the old one. The sandbox can only show one of them, so make it before the loop.`, "at" in i ? i.at : undefined);
+    w.timers = w.timers.filter((t) => t.ch !== ch);
+  };
 
   switch (i.do) {
     case "make":
+      replace(i.ch);
       w.channels[i.ch] = channel(i.ch, "open", i.cap, i.zero);
       finish(m, g);
       return emit({ type: "make", g: g.id, ch: i.ch, cap: i.cap ?? 0 });
@@ -277,6 +293,7 @@ export function step(m: Machine, move: Move, emit: Emit) {
     }
     case "ctx": {
       const ms = i.ms === undefined ? null : Number(value(i.ms, g.vars));
+      replace(i.ch);
       w.channels[i.ch] = channel(i.ch, "open");
       if (ms !== null) w.timers.push({ due: w.now + ms, does: "expire", ch: i.ch });
       finish(m, g);
@@ -286,6 +303,7 @@ export function step(m: Machine, move: Move, emit: Emit) {
       const c = chan(m, i.ch);
       const again = c.state === "closed";
       w.timers = w.timers.filter((t) => t.ch !== i.ch);
+      if (!again) c.cause = "context canceled";
       const { woke, wake } = again ? { woke: [], wake() {} } : shut(m, c);
       finish(m, g);
       emit({ type: "cancel", g: g.id, ch: i.ch, woke, again });
@@ -318,6 +336,17 @@ export function step(m: Machine, move: Move, emit: Emit) {
         if (ch.state !== "nil" && !ch[queue].includes(g.id)) ch[queue].push(g.id);
       }
       return block({ kind: i.cases.length ? "select" : "select-empty", on: i.cases.map((c) => ("send" in c ? c.send : own(c.recv, g))) });
+    }
+    case "err":
+      g.vars[i.into] = "<nil>";
+      finish(m, g);
+      return emit({ type: "err", g: g.id, ch: i.ch });
+    case "len": {
+      const n = chan(m, i.ch).buffer.length;
+      g.vars[i.into] = n;
+      g.hand = { id: m.tokens++, value: n, by: g.id };
+      finish(m, g);
+      return emit({ type: "len", g: g.id, ch: i.ch, token: g.hand });
     }
     case "print": {
       const text = String(value(i.value, g.vars));
@@ -382,7 +411,7 @@ export function step(m: Machine, move: Move, emit: Emit) {
       finish(m, g);
       return emit({ type: "write", g: g.id, mem: i.mem, token: t, old });
     }
-    case "jump": case "unless": case "count": case "reset": case "after":
+    case "jump": case "unless": case "count": case "reset": case "after": case "fresh":
       throw new Error("Control flow should already be settled");
   }
 
@@ -503,6 +532,7 @@ export function tick(m: Machine, emit: Emit): boolean {
     if (t.does === "wake") { woke.push(t.g!); finish(m, w.goroutines[t.g!]); continue; }
     const c = w.channels[t.ch!];
     if (t.does === "expire") {
+      c.cause = "context deadline exceeded";
       const s = shut(m, c);
       woke.push(...s.woke);
       wakes.push(s.wake);

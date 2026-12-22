@@ -5,6 +5,7 @@ import { LessonScope } from "@/components/LessonScope";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { lessons, pages, type LessonSlug } from "@/content/lessons";
+import { challengeFor } from "@/sandbox/challenges";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -22,6 +23,7 @@ export default async function LessonPage({ params }: Props) {
   const { slug } = await params;
   const lesson = find(slug);
   if (!lesson) notFound();
+  const { id, name, goal } = challengeFor(slug)!;
   const { default: Lesson } = await pages[slug as LessonSlug]();
   return (
     <>
@@ -36,7 +38,7 @@ export default async function LessonPage({ params }: Props) {
         </div>
         <hr className="border-line" />
         <LessonScope slug={slug}><Lesson /></LessonScope>
-        <LessonEnd slug={slug} />
+        <LessonEnd slug={slug} challenge={{ id, name, goal }} />
       </main>
       <SiteFooter />
     </>

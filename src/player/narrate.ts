@@ -29,6 +29,8 @@ export function narrate({ event: e, snap, name }: Telling): string {
     case "tick": return `Nobody can run, so time moves on by ${e.ms} ms.`;
     case "running": return "This would go on forever, so the simulation stops watching here.";
     case "default": return `No case is ready, so ${who} takes the default.`;
+    case "err": return `${who} asks whether the context has ended. It hasn’t yet, so \`Err()\` gives \`nil\`.`;
+    case "len": return `${who} looks into ${code(e.ch)}. ${e.token.value ? `Right now, ${count(Number(e.token.value), "value")} ${e.token.value === 1 ? "is" : "are"} waiting in it.` : "Right now, no values are waiting in it."}`;
     case "print": return `${who} prints ${code(e.text)}.`;
     case "wg.add": return `${who} raises the counter to ${e.count}.`;
     case "wg.done": return e.count ? `${who} is done, so the counter drops to ${e.count}.` : e.woke.length ? `${who} is done. The counter reaches zero, so ${code(name(e.woke[0]))} can go on.` : `${who} is done, and the counter reaches zero.`;

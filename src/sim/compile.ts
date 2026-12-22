@@ -1,7 +1,7 @@
 import { sourceOf } from "./source";
 import type { Env, Expr, Label, Program, SelectCase, Stmt } from "./types";
 
-type Simple = Exclude<Stmt, { do: "go" | "range" | "repeat" | "forever" | "defer" | "if" | "break" | "continue" | "return" | "select" }>;
+type Simple = Exclude<Stmt, { do: "go" | "range" | "repeat" | "forever" | "defer" | "if" | "break" | "continue" | "return" | "select" | "switch" | "call" }>;
 
 /** Flat instructions. Everything after the first four is control flow and takes no time. */
 export type Instr =
@@ -18,7 +18,35 @@ export interface Block { code: Instr[]; end?: Label; wg?: string }
 export interface Compiled { blocks: Block[]; program: Program }
 
 export const isSilent = (i: Instr) =>
-  i.do === "jump" || i.do === "unless" || i.do === "count" || i.do === "reset" || i.do === "after" || (i.do === "let" && !!i.quiet);
+  i.do === "jump" || i.do === "unless" || i.do === "count" || i.do === "reset" || i.do === "after" || i.do === "fresh" || (i.do === "let" && !!i.quiet);
+
+/** Where control can go from here. */
+export function targets(i: Instr, pc: number): number[] {
+  switch (i.do) {
+    case "jump": return [i.to];
+    case "unless": return [pc + 1, i.to];
+    case "count": case "range": return [pc + 1, i.exit];
+    case "select": return [...i.cases.map((c) => c.to), ...(i.default ? [i.default.to] : [])];
+    default: return [pc + 1];
+  }
+}
+
+/** Whether code that starts here can still get to use this channel. */
+export function reaches(blocks: Block[], block: number, from: number, ch: string, seen = new Set<string>()): boolean {
+  const { code } = blocks[block];
+  const todo = [from];
+  while (todo.length) {
+    const pc = todo.pop()!;
+    if (pc >= code.length || seen.has(`${block}/${pc}`)) continue;
+    seen.add(`${block}/${pc}`);
+    const i = code[pc];
+    if ("ch" in i && i.ch === ch) return true;
+    if (i.do === "select" && i.cases.some((c) => ("send" in c ? c.send : c.recv) === ch)) return true;
+    if (i.do === "go" && reaches(blocks, i.block, 0, ch, seen)) return true;
+    todo.push(...targets(i, pc));
+  }
+  return false;
+}
 
 const cache = new WeakMap<Program, Compiled>();
 
@@ -38,11 +66,21 @@ export function compile(program: Program): Compiled {
     const code: Instr[] = [];
     const id = blocks.push({ code, end, wg }) - 1;
     /** Enclosing loops, innermost last. Jumps out of each are filled in when the loop ends. */
-    const loops: { head: number; exits: number[] }[] = [];
-    /** Jumps out of each enclosing select. */
-    const selects: number[][] = [];
-    const returns: number[] = [];
-    const defers: Stmt[][] = [];
+    let loops: { head: number; exits: number[] }[] = [];
+    /** Jumps out of each enclosing select or switch. */
+    let selects: number[][] = [];
+    let returns: number[] = [];
+    let defers: Stmt[][] = [];
+    /** A whole function: its returns lead to its end, and that is where its defers run. */
+    const routine = (body: Stmt[]) => {
+      const outer = { loops, selects, returns, defers };
+      loops = []; selects = []; returns = []; defers = [];
+      emit(body);
+      const [ends, last] = [returns, defers];
+      ends.forEach((i) => land(i));
+      last.reverse().forEach(emit);
+      ({ loops, selects, returns, defers } = outer);
+    };
     const jump = (to = -1) => code.push({ do: "jump", to }) - 1;
     const land = (i: number, to = code.length) => {
       const instr = code[i];
@@ -101,6 +139,22 @@ export function compile(program: Program): Compiled {
             jump(loop.head);
             break;
           }
+          case "call":
+            routine(s.body);
+            break;
+          case "switch": {
+            const done: number[] = [];
+            selects.push(done);
+            for (const { when, body } of s.arms) {
+              const skip = when && code.push({ do: "unless", when, to: -1 }) - 1;
+              emit(body);
+              done.push(jump());
+              if (skip !== undefined) land(skip);
+            }
+            selects.pop();
+            done.forEach((i) => land(i));
+            break;
+          }
           case "return":
             returns.push(jump());
             break;
@@ -129,9 +183,7 @@ export function compile(program: Program): Compiled {
         }
       }
     }
-    emit(body);
-    returns.forEach((i) => land(i));
-    defers.reverse().forEach(emit);
+    routine(body);
     return id;
   }
 

@@ -1,5 +1,5 @@
 import type { Telling } from "@/scenarios/types";
-import { endingKey, endings, findRace, go, GoError, run as simulate, type GoProgram, type Outcome, type Run } from "@/sim";
+import { endingKey, endings, findRace, go, GoError, run as simulate, Unfit, type Fix, type Ending, type GoProgram, type Run } from "@/sim";
 import { layout } from "@/player/layout";
 import { narrate } from "@/player/narrate";
 import { stuck, usesTime, withoutMeets, type Session, whysOf } from "@/player/session";
@@ -10,7 +10,8 @@ export const MAX_GOROUTINES = 6;
 export const MAX_BUFFER = 8;
 export const MAX_STEPS = 200;
 
-export interface Problem { message: string; line?: number }
+export interface Problem { message: string; line?: number; fix?: Fix }
+const UNUSUAL = "This program is too unusual for the simulator. Try a simpler one.";
 
 let version = 0;
 
@@ -21,8 +22,9 @@ export function read(text: string): GoProgram | Problem {
     const program = go(text, MAX_STEPS);
     return { ...program, source: text, at: Object.fromEntries(Object.entries(program.at!).map(([label, line]) => [label, line + lead])) };
   } catch (e) {
-    if (e instanceof GoError) return { message: e.message, line: e.line + lead };
-    throw e;
+    if (e instanceof Unfit) return { message: e.message, line: e.at === undefined ? undefined : parseInt(e.at) + lead };
+    if (!(e instanceof GoError)) return { message: UNUSUAL };
+    return { message: e.message, line: e.line + lead, fix: e.fix && { ...e.fix, edits: e.fix.edits.map((x) => ({ ...x, from: x.from + lead, to: x.to + lead })) } };
   }
 }
 export const isProblem = (x: object): x is Problem => "message" in x;
@@ -32,11 +34,10 @@ export function open(program: GoProgram, picks: number[] = []): Session | Proble
   let full: Run;
   try { full = simulate(program, { picks }); }
   catch (e) {
-    const m = /^(.+) loops without doing anything$/.exec((e as Error).message);
-    if (m) return { message: `\`${m[1]}\` loops without doing anything, so there is nothing to show.` };
+    if (e instanceof Unfit) return { message: e.message, line: e.at === undefined ? undefined : program.at![e.at] };
     // A link from an older version of a program can hold picks that no longer fit.
     if (picks.length) return open(program);
-    return { message: "This program is too unusual for the simulator. Try a simpler one." };
+    return { message: UNUSUAL };
   }
   const last = full.snapshots.at(-1)!;
   if (last.goroutines.length > MAX_GOROUTINES) return { message: `The stage has room for ${MAX_GOROUTINES} goroutines, and this program starts ${last.goroutines.length}, counting \`main\`. Start fewer of them.` };
@@ -83,14 +84,19 @@ export function nextUp({ program, source, run, scene }: Session, index: number):
   });
 }
 
-export interface Way { key: string; output: string[]; outcome: Outcome; picks: number[] }
-export interface Survey { ways: Way[]; complete: boolean; race: { mem: string; picks: number[] } | null }
+export type Way = Pick<Ending, "key" | "output" | "outcome" | "picks">;
+export interface Survey { ways: Way[]; complete: boolean; /** Simulated milliseconds until the slowest run is over. */ latest: number; race: { mem: string; picks: number[] } | null }
 
 /** Tries every order Go allows, up to a limit that keeps the page responsive. Programs that never end are slower to follow, so they get less. */
 export function survey(program: GoProgram): Survey {
+  try { return look(program); }
+  // Some other order does what the simulator can't follow. The one on the stage still works.
+  catch (e) { if (e instanceof Unfit) return { ways: [], complete: false, latest: 0, race: null }; throw e; }
+}
+function look(program: GoProgram): Survey {
   const found = endings(program, { limit: simulate(program).outcome.kind === "running" ? 1000 : 6000 });
   const race = findRace(program);
   const hit = race?.snapshots.find((s) => (s.event.type === "read" || s.event.type === "write") && s.event.race)?.event;
-  return { ways: found.endings, complete: found.complete, race: race && hit && "mem" in hit ? { mem: hit.mem, picks: picksOf(race) } : null };
+  return { ways: found.endings, complete: found.complete, latest: Math.max(0, ...found.endings.map((e) => e.latest)), race: race && hit && "mem" in hit ? { mem: hit.mem, picks: picksOf(race) } : null };
 }
 export const wayOf = ({ run }: Session) => endingKey(run.snapshots.at(-1)!.output, run.outcome);

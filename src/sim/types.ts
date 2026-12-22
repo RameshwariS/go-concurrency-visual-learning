@@ -45,7 +45,15 @@ export type Stmt =
   | { do: "continue"; outer?: number }
   | { do: "return" }
   | { do: "select"; cases: SelectCase[]; default?: { at: Label; body?: Stmt[] }; at: Label; /** Set when it stands for a plain check, such as `ctx.Err()`. */ text?: string }
-  | { do: "print"; value: Expr; at: Label }
+  | { do: "switch"; arms: { /** Missing for `default`, which comes last. */ when?: (env: Env) => boolean; body: Stmt[] }[] }
+  /** A plain function call. A `return` inside only leaves this body, and its defers run at the end of it. */
+  | { do: "call"; body: Stmt[] }
+  /** `text` is the function that printed, when it isn't Println. */
+  | { do: "print"; value: Expr; at: Label; text?: string }
+  /** `len(ch)` */
+  | { do: "len"; ch: string; into: string; at: Label }
+  /** A new WaitGroup or Mutex in every round of a loop. Takes no step of its own. */
+  | { do: "fresh"; what: string; at: Label }
   | { do: "sleep"; ms: Expr; at: Label }
   /**
    * `time.After(d)`: a channel that receives one value when the time is up.
@@ -56,6 +64,8 @@ export type Stmt =
   | { do: "ctx"; ch: string; ms?: Expr; at: Label }
   /** `cancel()`. Calling it again does nothing. */
   | { do: "cancel"; ch: string; at: Label }
+  /** `ctx.Err()`. It only takes a step while the context is still going, because the answer can change then. */
+  | { do: "err"; ch: string; into: string; at: Label }
   | { do: "wg.add"; wg: string; n: number; at: Label }
   | { do: "wg.done"; wg: string; at: Label }
   | { do: "wg.wait"; wg: string; at: Label }
@@ -132,6 +142,8 @@ export interface Channel {
   state: "open" | "closed" | "nil";
   cap: number;
   zero: Val;
+  /** What ended a context, in the words of `ctx.Err()`. */
+  cause?: string;
   buffer: Token[];
   /** Ids of goroutines waiting, first come first served. */
   senders: number[];
@@ -167,6 +179,9 @@ export type SimEvent =
   /** Nobody could run, so the clock moved to the next timer. */
   | { type: "tick"; now: number; ms: number; woke: number[]; ch: string[] }
   | { type: "default"; g: number }
+  /** `ctx.Err()` is asked while nothing has ended the context yet. */
+  | { type: "err"; g: number; ch: string }
+  | { type: "len"; g: number; ch: string; token: Token }
   | { type: "print"; g: number; text: string }
   | { type: "wg.add"; g: number; wg: string; count: number }
   | { type: "wg.done"; g: number; wg: string; count: number; woke: number[] }

@@ -10,7 +10,7 @@ export function Transport({ name, playing, waiting, atStart, atEnd, speed, onSte
   onStep: (by: 1 | -1) => void; onToggle: () => void; onSpeed: (speed: number) => void; playRef?: Ref<HTMLButtonElement>;
 }) {
   return (
-    <div className="flex items-center gap-1.5 border-t border-r border-line px-5 py-3.5 [grid-area:ctl] @max-[900px]:border-r-0 @max-[900px]:px-4 @max-[345px]:gap-0 @max-[345px]:px-2.5">
+    <div className="transport flex items-center gap-1.5 border-t border-r border-line px-5 py-3.5 [grid-area:ctl] @max-[900px]:border-r-0 @max-[900px]:px-4 @max-[345px]:gap-0 @max-[345px]:px-2.5">
       <IconButton label="Step back" disabled={atStart} onClick={() => onStep(-1)} path="M3 3h3v14H3zM17 3v14L7 10z" />
       <PlayButton ref={playRef} playing={playing} waiting={waiting} onClick={onToggle} className="mx-1 size-[54px] @max-[345px]:mx-0" />
       <IconButton label="Step forward" disabled={waiting || atEnd} onClick={() => onStep(1)} path="M14 3h3v14h-3zM3 3v14l10-7z" />

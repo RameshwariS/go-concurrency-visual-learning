@@ -1,4 +1,4 @@
-import { execFile, execFileSync } from "node:child_process";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,10 +6,12 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { combinations } from "@/player/session";
 import { scenarios } from "@/scenarios";
 import type { Scenario } from "@/scenarios/types";
+import { challenges } from "@/sandbox/challenges";
 import { examples } from "@/sandbox/examples";
 import { cases as rules } from "./conformance.cases";
 import { programs } from "./conformance.programs";
-import { endings, findRace, go as parse, run, sourceOf, type Outcome } from "./index";
+import { refusals } from "./conformance.refusals";
+import { endings, findRace, go as parse, GoError, run, sourceOf, type Outcome } from "./index";
 
 /**
  * Compiles each case with the real Go toolchain, runs it many times, and checks
@@ -26,6 +28,7 @@ const cases = [
   ...programs.map(({ name, code, steps }) => ({ name: `parsed: ${name}`, program: parse(code, steps) })),
   ...(Object.values(scenarios) as Scenario[]).flatMap((s) => combinations(s).map((p) => ({ name: `lesson: ${s.id} ${Object.values(p).join(" ")}`, program: s.build(p) }))),
   ...examples.map((e) => ({ name: `sandbox: ${e.name}`, program: parse(e.code) })),
+  ...challenges.flatMap((c) => [{ name: `challenge: ${c.id}`, program: parse(c.code) }, { name: `answer: ${c.id}`, program: parse(c.answer) }]),
 ];
 
 const reasons = (trace: string) => [...trace.matchAll(/^goroutine \d+(?: gp=\S+ m=\S+(?: mp=\S+)?)? \[([^\],]+)/gm)].map((m) => m[1]).sort();
@@ -84,5 +87,40 @@ describe.skipIf(!go)(`matches real Go (${go ?? "not installed"})`, () => {
   test.skipIf(!canRace).concurrent.each(withMemory)("race detector agrees: $name", async ({ program, i }) => {
     const reports = await Promise.all(Array.from({ length: 12 }, () => new Promise<boolean>((resolve) => execFile(join(dir, "race", `c${i}`), { timeout: 5000 }, (_, __, stderr) => resolve(stderr.includes("DATA RACE"))))));
     expect(reports.some(Boolean)).toBe(!!findRace(program));
+  }, 60_000);
+});
+
+describe("refuses what Go refuses", () => {
+  const refused = (code: string) => { try { parse(code); } catch (e) { if (e instanceof GoError) return e; throw e; } return null; };
+  test.each(refusals)("$name", ({ code, line }) => {
+    const e = refused(code);
+    expect(e).not.toBeNull();
+    if (line) expect(e!.line).toBe(line);
+  });
+  test.each(refusals.filter(({ code }) => refused(code)?.fix))("the suggested change works: $name", ({ code }) => {
+    let text = code.trim();
+    const { edits } = refused(code)!.fix!;
+    for (const { from, to, text: put } of [...edits].sort((a, b) => b.from - a.from)) text = text.slice(0, from) + put + text.slice(to);
+    // Another mistake may come up after this one, but never the same one again.
+    expect(refused(text)?.message).not.toBe(refused(code)!.message);
+  });
+
+  test.skipIf(!go)("and Go really does refuse them, on the same line", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sim-no-"));
+    try {
+      writeFileSync(join(dir, "go.mod"), "module sim\n\ngo 1.25\n");
+      refusals.forEach(({ code }, i) => {
+        const imports = ["context", "fmt", "sync", "time"].filter((p) => code.includes(`${p}.`)).map((p) => `import "${p}"; `).join("");
+        mkdirSync(join(dir, `r${i}`));
+        writeFileSync(join(dir, `r${i}`, "main.go"), `package main; ${imports}${code.trim().replace(/^/, "\n")}\n`);
+      });
+      // Every program gets its own run, so that one broken file can't hide the others.
+      const report = refusals.map((_, i) => spawnSync("go", ["vet", `./r${i}`], { cwd: dir, encoding: "utf8" }).stderr);
+      refusals.forEach(({ name, line }, i) => {
+        const at = /main\.go:(\d+):/.exec(report[i])?.[1];
+        expect(at, `${name}: ${report[i]}`).toBeDefined();
+        if (line) expect(Number(at) - 1, name).toBe(line);
+      });
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   }, 60_000);
 });

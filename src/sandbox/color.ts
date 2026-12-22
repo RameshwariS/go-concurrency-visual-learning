@@ -1,7 +1,7 @@
 import type { CodeLines, TokenKind } from "@/components/highlight";
 import { isKeyword, lex } from "@/sim";
 
-const BUILT_IN = new Set(["int", "string", "bool", "float64", "make", "close", "len", "true", "false", "nil"]);
+const BUILT_IN = new Set(["int", "int64", "string", "bool", "float64", "error", "any", "byte", "rune", "make", "close", "len", "cap", "true", "false", "nil"]);
 
 /** Colors code while you type, by the same rules the lessons use at build time. */
 export function color(text: string, channels: string[]): CodeLines {

@@ -56,10 +56,12 @@
     grid-template-rows: auto 1fr auto auto;
   }
   .player-ask { grid-area: say; }
-  .sandbox-grid { grid-template-areas: "bar bar" "code stage" "code say" "code next" "ctl trace"; grid-template-rows: auto 1fr auto auto auto; }
+  .sandbox-grid { grid-template-areas: "bar bar" "goal goal" "code stage" "code say" "code next" "ctl trace"; grid-template-rows: auto auto 1fr auto auto auto; }
   @container (max-width: 900px) {
     .player-grid { grid-template: "bar" "stage" "say" "trace" "ctl" "code" / minmax(0, 1fr); }
-    .sandbox-grid { grid-template: "bar" "code" "stage" "say" "next" "trace" "ctl" / minmax(0, 1fr); }
+    /* The code and the picture stay side by side for as long as both are readable. */
+    .sandbox-grid { grid-template: "bar bar" "goal goal" "code stage" "code say" "code next" "ctl trace" / minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto auto auto; }
+    .sandbox-grid > .transport { border-right-width: 1px; }
     .player-ask { grid-area: auto; grid-row: say-start / ctl-end; grid-column: 1; }
   }
   .player-stage { position: relative; min-height: var(--wide); }
@@ -72,7 +74,15 @@
   .code-line[data-wrong] { background: color-mix(in oklab, var(--color-fault) 18%, transparent); }
   .sandbox-grid .player-say { min-height: 140px; }
   /* A long program scrolls next to the scene, so the controls stay in reach. */
-  @container (min-width: 901px) { .sandbox-grid .player-code { flex: 1 1 0; min-height: 350px; overflow-y: auto; } }
+  @container (min-width: 701px) { .sandbox-grid .player-code { flex: 1 1 0; min-height: 350px; overflow-y: auto; } }
+  /* On a phone the picture comes first, because that is what you came to see. */
+  @container (max-width: 700px) {
+    .sandbox-grid { grid-template: "bar" "goal" "stage" "say" "next" "trace" "code" "ctl" / minmax(0, 1fr); }
+    .sandbox-grid > .transport { border-right-width: 0; }
+  }
+  /* The buttons are always in reach, however tall the program is. */
+  .sandbox-grid > .transport, .sandbox-grid > .timeline { position: sticky; bottom: 0; z-index: 5; background: var(--color-bg); }
+  @container (max-width: 700px) { .sandbox-grid > .timeline { position: static; } }
   .code-field {
     position: absolute; inset: 0; left: calc(42px + var(--marks)); width: calc(100% - 42px - var(--marks));
     font: inherit; font-variant-ligatures: none; tab-size: 3; white-space: pre; resize: none; overflow: hidden;

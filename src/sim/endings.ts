@@ -1,7 +1,9 @@
 import { boot, deadlock, fork, moves, run, step, tick, type Machine } from "./engine";
 import type { Outcome, Program, Run } from "./types";
+import { Unfit } from "./unfit";
 
-export interface Ending { key: string; output: string[]; outcome: Outcome; picks: number[] }
+/** `latest` is the simulated time of the slowest run that ends this way. */
+export interface Ending { key: string; output: string[]; outcome: Outcome; picks: number[]; latest: number }
 export interface Endings {
   endings: Ending[];
   /** False when the search stopped early, so there may be more. */
@@ -13,7 +15,7 @@ function fingerprint({ world: w, current }: Machine) {
   return JSON.stringify([
     current, w.now, w.output, w.timers,
     w.goroutines.map((g) => [g.status, g.pc, g.loops, g.vars, g.wait?.kind, g.hand?.value, g.doomed]),
-    Object.values(w.channels).map((c) => [c.name, c.state, c.buffer.map((t) => t.value), c.senders, c.receivers]),
+    Object.values(w.channels).map((c) => [c.name, c.state, c.cause, c.buffer.map((t) => t.value), c.senders, c.receivers]),
     Object.values(w.waitGroups).map((g) => [g.count, g.waiters]),
     Object.values(w.mutexes).map((m) => [m.holder, m.waiters]),
     Object.values(w.memory).map((c) => c.value),
@@ -39,10 +41,11 @@ export function endings(program: Program, { limit = 20_000 } = {}): Endings {
   const quiet = () => {};
   let today: Node[] = [{ m: boot(program), picks: null }];
   let visits = 0;
+  let complete = true;
   // Each round holds the states reached with one more change of goroutine than the last.
   for (let switches = 0; today.length; switches++) {
     const tomorrow: Node[] = [];
-    while (today.length) {
+    while (today.length) try {
       const { m, picks } = today.pop()!;
       for (;;) {
         if (m.outcome || moves(m).length) break;
@@ -52,7 +55,9 @@ export function endings(program: Program, { limit = 20_000 } = {}): Endings {
         const key = endingKey(m.world.output, m.outcome);
         const cost = m.world.goroutines.filter((g) => g.status === "stopped").length * 100 + switches;
         const old = found.get(key);
-        if (!old || cost < old.cost) found.set(key, { key, output: m.world.output, outcome: m.outcome, picks: list(picks), cost });
+        const latest = Math.max(m.world.now, old?.latest ?? 0);
+        if (!old || cost < old.cost) found.set(key, { key, output: m.world.output, outcome: m.outcome, picks: list(picks), cost, latest });
+        else old.latest = latest;
         continue;
       }
       const print = fingerprint(m);
@@ -71,10 +76,14 @@ export function endings(program: Program, { limit = 20_000 } = {}): Endings {
         step(after, move, quiet);
         (moved ? tomorrow : today).push({ m: after, picks: link });
       }
+    } catch (e) {
+      // One order that can't be followed doesn't spoil the others.
+      if (!(e instanceof Unfit)) throw e;
+      complete = false;
     }
     today = tomorrow;
   }
-  return { endings: [...found.values()], complete: true };
+  return { endings: [...found.values()], complete };
 }
 
 const racy = (r: Run) => r.snapshots.some((s) => (s.event.type === "read" || s.event.type === "write") && s.event.race);
@@ -85,8 +94,10 @@ export function findRace(program: Program, tries = 60): Run | null {
   let seed = 7;
   const roll = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n; };
   for (let i = 0; i < tries; i++) {
-    const r = run(program, i ? { plan: (ready) => ready[roll(ready.length)], pickCase: (c) => c[roll(c.length)] } : {});
-    if (racy(r)) return r;
+    try {
+      const r = run(program, i ? { plan: (ready) => ready[roll(ready.length)], pickCase: (c) => c[roll(c.length)] } : {});
+      if (racy(r)) return r;
+    } catch (e) { if (!(e instanceof Unfit)) throw e; }
   }
   return null;
 }

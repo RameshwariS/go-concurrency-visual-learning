@@ -88,7 +88,9 @@ export function layout(program: Program, run: Run): Scene {
         case "wg.done": touch(i.wg, "wg", g, "sends"); alone(i.at, "Done"); break;
         case "read": touch(i.mem, "mem", g, "receives"); dock(`${i.mem}:r`, i.at, "read"); break;
         case "write": touch(i.mem, "mem", g, "sends"); dock(`${i.mem}:w`, i.at, "write"); break;
-        case "print": alone(i.at, "Println"); break;
+        case "print": alone(i.at, i.text ?? "Println"); break;
+        case "err": touch(i.ch, "chan", g, "receives"); if (run.snapshots.some(({ event: e, goroutines: all }) => e.type === "err" && e.g === g && all[g].at === i.at)) alone(i.at, "ctx.Err()"); break;
+        case "len": touch(i.ch, "chan", g, "other"); alone(i.at, "len"); break;
         case "sleep": alone(i.at, "Sleep"); break;
         case "let": alone(i.at, `${i.name} =`); break;
       }

@@ -1,4 +1,4 @@
-import { compile, type Instr } from "./compile";
+import { compile, targets, type Instr } from "./compile";
 import type { Label, Program, WaitKind, World } from "./types";
 
 export interface WaitEdge {
@@ -8,16 +8,6 @@ export interface WaitEdge {
   kind: WaitKind;
   /** Who could free it, and the line where they would. Empty means nobody can. */
   needs: { g: number; at: Label }[];
-}
-
-function targets(i: Instr, pc: number): number[] {
-  switch (i.do) {
-    case "jump": return [i.to];
-    case "unless": return [pc + 1, i.to];
-    case "count": case "range": return [pc + 1, i.exit];
-    case "select": return [...i.cases.map((c) => c.to), ...(i.default ? [i.default.to] : [])];
-    default: return [pc + 1];
-  }
 }
 
 /** Where `i` would free someone waiting on `name`, if it does. */
