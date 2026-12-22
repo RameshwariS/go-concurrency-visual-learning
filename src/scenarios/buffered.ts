@@ -6,6 +6,7 @@ import type { Scenario } from "./types";
 export const buffer: Scenario = {
   id: "buffer",
   title: "Room for a few values",
+  explains: ["make.buffer", "put", "send.full", "receive"],
   controls: [{ id: "size", legend: "Buffer size", start: "2", options: ["1", "2", "3"].map((v) => ({ value: v, label: v })) }],
   runs: {
     legend: "Who is faster",
@@ -52,6 +53,7 @@ func main() {
 export const overflow: Scenario = {
   id: "overflow",
   title: "One value too many",
+  explains: ["send.full"],
   controls: [{ id: "version", legend: "Version", options: [{ value: "broken", label: "Broken" }, { value: "fixed", label: "Fixed" }] }],
   plan: turns(),
   notes: ({ version }) => (version === "broken" ? { empty: "No other goroutine to receive", cycle: ["The receives come later,", "and main can’t get to them."] } : {}),

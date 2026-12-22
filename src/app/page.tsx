@@ -19,14 +19,15 @@ export default function Home() {
         <Hero />
         <div className="gutter pt-[clamp(20px,3vw,44px)]">
           <Section title="Guess first, then watch">
-            <p>This is what a lesson is made of: a short program, and a run that you can stop, rewind and drag back and forth. The line that is running lights up in the code.</p>
-            <p>Before the interesting part, you’re asked what you think will happen. Try it here. It takes less than a minute.</p>
+            <p>Every lesson starts with something you know, like a mailbox or a shop with one line. Then you see the same idea in a short Go program. You can stop it, go back, and drag it to any moment. The line that’s running lights up in the code.</p>
+            <p>Before the interesting part, you’re asked what you think will happen. Try it here. This program waits for two channels at once, and both have something ready. It takes less than a minute.</p>
           </Section>
           <Simulation id="tie" />
         </div>
 
         <div className="gutter pt-[clamp(56px,7vw,110px)]">
           <h2 className="mb-7 font-display text-[clamp(30px,3.6vw,50px)] leading-[1.04] font-semibold tracking-[-0.015em]">From your first goroutine to cancellation</h2>
+          <p className="mb-8 max-w-[60ch] text-[18px] leading-normal text-mute text-pretty">You only need to know basic Go: variables, functions and loops. Everything else is explained when it comes up.</p>
           <LessonList />
           <p className="border-t border-line pt-4"><Link href="/learn/" className="flex min-h-11 w-fit items-center font-semibold underline underline-offset-4 hover:text-chan">See it as a path</Link></p>
         </div>

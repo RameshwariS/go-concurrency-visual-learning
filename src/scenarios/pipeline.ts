@@ -7,6 +7,7 @@ const quoteless = (name: string) => `\`${name}\``;
 export const pipeline: Scenario = {
   id: "pipeline",
   title: "Three stages, two channels",
+  explains: ["send", "zero"],
   controls: [{ id: "buffer", legend: "Buffer between stages", options: [{ value: "0", label: "None" }, { value: "2", label: "2" }] }],
   plan: first("gen", "square", "main"),
   build: ({ buffer }) => {
@@ -65,6 +66,7 @@ func main() {
 export const brokenPipe: Scenario = {
   id: "broken-pipe",
   title: "A stage that forgets to close",
+  explains: ["zero"],
   controls: [{ id: "version", legend: "Version", options: [{ value: "broken", label: "Broken" }, { value: "fixed", label: "Fixed" }] }],
   plan: turns(),
   build: ({ version }) => go(`

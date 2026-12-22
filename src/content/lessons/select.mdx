@@ -1,47 +1,72 @@
-<Simulation id="either" />
+<Section title="Picture waiting for two things at once">
 
-<Section title="Waiting on several channels at once">
+You’re at home. You’ve ordered a pizza, and a friend said they’d call. You don’t stare at the door and ignore the phone. You wait for both, and react to whichever comes first.
 
-A plain `<-a` waits on one channel, and while it waits nothing else gets through. `select` waits on all of its cases at the same time and runs the first one that can go ahead.
+A plain `<-ch` can’t do that. It stares at one channel, and until something arrives there, nothing else gets through.
 
-Switch **Who sends first**. `main` doesn’t need to know which worker is faster. In both runs it takes whatever is there.
-
-</Section>
-
-<Section title="When more than one is ready">
-
-It’s easy to read a `select` from top to bottom, like a `switch`. But if several cases are ready, Go picks one of them at random. That way a busy channel at the top can’t shut out the ones below it.
+`select` is how a goroutine waits for several channels at the same time. The first one that’s ready gets its turn.
 
 </Section>
 
-<Simulation id="tie" />
+<Primer
+  channels={["a", "b"]}
+  code={[
+    ["select {\ncase x := <-a:\n\t// a was first\ncase x := <-b:\n\t// b was first\n}", "Waits until one of the cases can go ahead, and then runs the code under that case. Only one of them runs."],
+    ["default:", "An extra case for “nothing is ready right now”. With it, `select` doesn’t wait at all."],
+    ["time.After(50 * time.Millisecond)", "Gives you a channel. After 50 ms, a value arrives on it."],
+  ]}
+  words={[
+    ["case", "One of the things that a `select` is waiting for. It’s always a send or a receive."],
+    ["ready", "A case is ready when its send or receive could happen right now, without waiting."],
+  ]}
+/>
 
-<Section title="Giving up on something slow">
+<Simulation id="either" look="`main` reaching out to both channels at once. As soon as one worker sends, the other channel is let go." />
 
-`time.After` returns a channel that gets a value once the time is up. As a case in a `select`, it turns into a time limit. Change how long the work takes and see which case gets there first.
+<Section title="It takes whatever comes first">
+
+`main` doesn’t have to know which worker is faster. Switch **Who sends first**, and the same code works in both cases.
+
+There’s a loop around the `select` because each `select` runs only one case. Two values need two rounds.
 
 </Section>
 
-<Simulation id="timeout" />
+<Section title="What if both are ready?">
+
+It’s easy to read a `select` from top to bottom, like a `switch`. But the order of the cases means nothing. If several are ready, Go picks one of them at random. That way, a very busy channel can’t push the others aside.
+
+</Section>
+
+<Simulation id="tie" look="both channels, which already have a value inside when `main` gets to the `select`." />
+
+<Section title="Don’t wait forever">
+
+`time.After` gives you a channel that gets a value when the time is up. Put it into a `select` next to the thing you’re waiting for, and you have a time limit. It’s like saying: “If the pizza isn’t here in an hour, I’ll cook something.”
+
+</Section>
+
+<Simulation id="timeout" look="the clock in the corner. Which channel gets its value first, the result or the timer?" />
 
 <Section title="A common mistake: break inside select">
 
-Usually a `select` sits in a loop, and one of its cases means stop. The obvious way to write that is `break`.
+A `select` is often inside a loop, and one of its cases means “stop”. So you write `break`. But what does it break out of?
 
 </Section>
 
-<Simulation id="deaf-break" />
+<Simulation id="deaf-break" look="where `main` goes after `break`. Does it get out of the loop?" />
 
 <Section title="Say which loop you mean">
 
-A plain `break` leaves the innermost `for`, `switch` or `select`. Here that’s the `select`, so the loop goes on, and because `stop` stays closed it never has to wait again. Give the loop a label and write `break loop`, or put the loop in a function of its own and use `return`.
+A plain `break` leaves only the thing directly around it. Here that’s the `select`, not the `for` loop. So the loop goes around again. And because `stop` is closed, its case is ready every time, and the program keeps spinning.
+
+There are two ways to fix it. Give the loop a name and write `break loop`, as in the fixed version. Or put the loop in a function of its own and use `return`.
 
 </Section>
 
 <Section title="What to remember">
 
-- `select` waits on every case and runs one that is ready.
-- If several are ready, the choice is random. The order you write them in doesn’t matter.
+- `select` waits for several channels and runs the first case that’s ready.
+- If more than one is ready, Go picks at random. The order in your code doesn’t matter.
 - With a `default` case, `select` never waits.
 - `break` inside a `select` doesn’t leave the loop around it.
 

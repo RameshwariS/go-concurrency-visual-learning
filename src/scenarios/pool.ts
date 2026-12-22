@@ -9,6 +9,7 @@ const finishAt = (workers: number) => Math.ceil(JOBS / workers) * 100;
 export const pool: Scenario = {
   id: "pool",
   title: "A few workers, many jobs",
+  explains: ["take", "zero"],
   controls: [{ id: "workers", legend: "Workers", start: "2", options: ["1", "2", "3"].map((v) => ({ value: v, label: v })) }],
   plan: first("main", "w1", "w2", "w3"),
   build: ({ workers }) => go(`
@@ -68,6 +69,7 @@ func main() {
 export const results: Scenario = {
   id: "results",
   title: "Who closes the results?",
+  explains: ["zero", "wait.wg"],
   controls: [{ id: "version", legend: "Version", options: [{ value: "broken", label: "Broken" }, { value: "fixed", label: "Fixed" }] }],
   plan: turns(),
   build: ({ version }) => go(version === "broken" ? `

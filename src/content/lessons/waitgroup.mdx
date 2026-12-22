@@ -1,40 +1,66 @@
-<Simulation id="counter" />
+<Section title="Picture a guide with a bus full of people">
 
-<Section title="It’s only a counter">
+At every stop, people get off the bus to look around. The guide counts them as they leave. When someone comes back, the guide takes one off the count. At zero everybody is back, and the bus can go on.
 
-A WaitGroup counts the tasks that aren’t done yet. Starting a task adds one, finishing it takes one off, and `wg.Wait()` stops until the count is 0.
+The guide doesn’t need to know where anyone is or how long they’ll take. One number is enough.
 
-Set **Who gets there first** to the tasks. Now both are done before `main` even reaches `Wait`, so it doesn’t stop at all. Your code doesn’t have to know which of the two happened.
+A **WaitGroup** is that number. In the last lesson, `main` had no good way to wait for other goroutines. Now it does: it waits until the count is back at zero.
 
 </Section>
 
-<Section title="wg.Go, and the longer way">
+<Primer
+  code={[
+    ["var wg sync.WaitGroup", "Creates a counter. It starts at 0."],
+    ["wg.Go(func() {\n\t// work\n})", "Adds 1 to the counter and runs the function in a new goroutine. When the function is finished, it takes 1 off again."],
+    ["wg.Wait()", "Stops here until the counter is 0, and then goes on."],
+    ["wg.Add(1)\nwg.Done()", "The longer way to write it. `Add(1)` adds 1, and `Done()` takes 1 off."],
+    ["defer wg.Done()", "`defer` means: do this at the very end, when the function returns. So `Done` can’t be forgotten."],
+  ]}
+  words={[
+    ["task", "A piece of work that runs in its own goroutine."],
+    ["to block", "To stop at a line and wait. Only this goroutine stops. The others keep running."],
+  ]}
+/>
 
-`wg.Go` came with Go 1.25. It adds one, starts the goroutine, and takes one off when the function returns. In older code you’ll see those steps written out with `wg.Add(1)` and `defer wg.Done()`.
+<Simulation id="counter" look="the counter next to `wg`. It goes up when a task starts and down when one finishes. When does `main` move on?" />
 
-Switch **Written with** to compare the two. The counter does the same thing in both. The long version just gives you more to get wrong, as you’ll see next.
+<Section title="It’s only a counter">
+
+`wg.Wait()` doesn’t know anything about your tasks. It looks at a number and waits until that number is 0.
+
+Now set **Who gets there first** to the tasks. This time both are finished before `main` even gets to `Wait`. The counter is already 0, so `main` doesn’t stop at all. Your code is right in both cases, and you never have to know which one happened.
+
+</Section>
+
+<Section title="Two ways to write it">
+
+`wg.Go` is new since Go 1.25. In older code you’ll see the same steps written by hand, with `wg.Add(1)` before the goroutine starts and `defer wg.Done()` inside it.
+
+Switch **Written with** to compare the two. The counter does exactly the same. The long version just has more places where something can go wrong, and the next example shows the most common one.
 
 </Section>
 
 <Section title="A common mistake: adding from inside the goroutine">
 
-This looks tidy, because each task counts itself. But a goroutine doesn’t have to start running right away. What if `main` gets to `Wait` first?
+This version looks tidy, because each task counts itself. But think of the bus again. If people only count themselves once they’re outside, the guide may look at the number too early, see 0, and drive off.
 
 </Section>
 
-<Simulation id="late-add" />
+<Simulation id="late-add" look="the counter at the moment when `main` reaches `wg.Wait()`. Has any task counted itself by then?" />
 
 <Section title="Count first, then start">
 
-`main` found the counter at 0, so it had nothing to wait for. When `Add` comes before the `go` statement, the task is counted before anything else can happen. `wg.Go` always does it in that order, so use it whenever you can.
+Starting a goroutine doesn’t mean that any of its lines have run yet. So `main` got to `Wait` first, found a 0, and had no reason to wait.
+
+In the fixed version, `Add` comes before `go`. The task is counted before anything else can happen. `wg.Go` always does it in this order, so use it whenever you can.
 
 </Section>
 
 <Section title="What to remember">
 
-- `wg.Wait()` returns when the counter reaches 0.
-- Prefer `wg.Go` to writing `Add`, `go` and `Done` yourself.
-- If you do write them, call `Add` before `go`, and use `defer` for `Done`.
-- A WaitGroup tells you that tasks are done. It doesn’t carry their results.
+- `wg.Wait()` stops until the counter is 0.
+- `wg.Go` counts, starts the goroutine, and counts down again at the end.
+- If you write it by hand, call `Add` before `go`, and use `defer` for `Done`.
+- A WaitGroup only tells you that the tasks are finished. It doesn’t bring back their results. For that you need channels.
 
 </Section>

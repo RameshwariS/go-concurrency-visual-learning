@@ -1,54 +1,83 @@
-<Simulation id="handoff" />
+<Section title="Picture handing over a parcel in person">
+
+A courier has a parcel for you, and there’s no mailbox. The courier can’t just leave it somewhere. You both have to be at the door at the same moment. If the courier is early, they wait. If you’re early, you wait.
+
+That’s an **unbuffered channel**. Goroutines use it to give each other values. The channel is only the door. It can’t keep anything, so the one who sends and the one who receives have to meet there.
+
+This does two jobs at once. The value gets across, and both sides know that the other one was there.
+
+</Section>
+
+<Primer
+  channels={["ch"]}
+  code={[
+    ["ch := make(chan int)", "Makes a channel for whole numbers and calls it `ch`."],
+    ["ch <- 42", "Sends 42 into the channel. The arrow shows which way the value goes."],
+    ["<-ch", "Receives a value from the channel. The arrow points out of it."],
+    ["v := <-ch", "Receives a value and keeps it in the variable `v`."],
+  ]}
+  words={[
+    ["channel", "A connection between goroutines. One sends a value in, and another receives it."],
+    ["unbuffered", "Without any room to store values. This is what you get from `make` when you don’t give it a size."],
+    ["deadlock", "Every goroutine is waiting for something that can never happen. Go notices, and ends the program with an error."],
+  ]}
+/>
+
+<Simulation id="handoff" look="who gets to the channel first. That one turns into a dashed outline and waits until the other one arrives." />
 
 <Section title="Either side can be the one that waits">
 
-It’s natural to think of a send as dropping a value off for someone to collect later. With an unbuffered channel there is nowhere to leave it. `ch <- n` finishes only when another goroutine receives, and `<-ch` finishes only when another goroutine sends.
+It’s natural to think of sending as dropping something off for later. With an unbuffered channel, there’s nowhere to drop it. `ch <- n` is finished only when somebody receives, and `<-ch` is finished only when somebody sends.
 
-Try switching **Who gets there first**. The hatched part of the timeline, which is time spent waiting, moves from one goroutine to the other. The output stays the same. Somebody always waits, and `main` always gets 42.
+Try the settings under the code:
 
-Then set the buffer size to 1 and let the worker go first. Now nobody waits. The value sits in the channel until `main` picks it up.
+**Who gets there first** changes who has to wait. Look at the striped part of the timeline. It moves from one goroutine to the other, but the result is always 42.
 
-</Section>
-
-<Section title="A finished send isn’t finished work">
-
-When a send on an unbuffered channel finishes, you know that the receiver has the value. You don’t know whether it has done anything with it yet.
-
-Here the worker receives a message and prints it. `main` sends the message and returns, and when `main` returns the whole program ends.
+**Buffer size 1**, with the worker first, gives the channel room for one value. Now nobody waits. The worker leaves 42 there, and `main` picks it up later. That’s the next lesson.
 
 </Section>
 
-<Simulation id="promise" />
+<Section title="Received doesn’t mean finished">
 
-<Section title="Waiting for the work, not just the handoff">
+You handed over the parcel. Has the other person opened it yet? You can’t know.
 
-Both runs are correct Go. If you ran this program many times, you could see either one, so a test that passes on your laptop might fail somewhere else.
+In this program, `main` sends a message, and the worker receives it and prints it. As soon as the message has been handed over, `main` has nothing left to do. And when `main` returns, the program ends.
 
-If `main` needs the work to be done, it has to wait for that separately. The worker could send something back when it finishes, or `main` could call `wg.Wait()` on a WaitGroup.
+</Section>
+
+<Simulation id="promise" look="what happens right after “ping” has crossed. Who is faster now: the worker with its `Println`, or `main` on its way out?" />
+
+<Section title="If you need the work done, wait for that too">
+
+Both runs are correct. You might test this program ten times on your computer and always see the message, and then it’s missing on a different one.
+
+If `main` needs the work to be finished, it has to wait for exactly that. You already know one way, a WaitGroup. Another is to let the worker send something back when it’s done.
 
 </Section>
 
 <Section title="A common mistake: both halves in one goroutine">
 
-This program has a send and a receive, one right after the other, so it looks complete. Run it and see where it stops.
+There’s one send and one receive here, one right below the other. It looks complete. But who’s at the door on the other side?
 
 </Section>
 
-<Simulation id="mistake" />
+<Simulation id="mistake" look="how far `main` gets. It has to finish the send before it can reach the receive on the next line." />
 
-<Section title="Give each side its own goroutine">
+<Section title="Each side needs its own goroutine">
 
-The fix doesn’t change what is sent or received. It moves the send into its own goroutine, so that one side can wait while the other catches up.
+`main` was the courier and the person at home at the same time. It waited for somebody to receive, but the only one who could do that was `main` itself, two lines further down.
 
-Go could only report this deadlock because every goroutine was stuck. In a larger program something else is usually still running, such as a web server. Then there is no error at all, just a goroutine that never wakes up.
+The fixed version moves the send into a goroutine of its own. Now one side can wait while the other one catches up.
+
+Go was able to report this because every goroutine was stuck. In a larger program, something else is usually still running. Then there’s no error at all, just one goroutine that waits forever.
 
 </Section>
 
 <Section title="What to remember">
 
+- `ch <- v` sends and `<-ch` receives. The arrow shows the direction.
 - A send waits for a receive, and a receive waits for a send.
-- The value goes straight across. The channel never stores it.
-- A finished send means the value was received, not that it was used.
+- When a send is finished, the other side has the value. It may not have done anything with it yet.
 - The two sides have to be in different goroutines.
 
 </Section>

@@ -1,38 +1,68 @@
-<Simulation id="pool" />
+<Section title="Picture one line and a few checkouts">
 
-<Section title="One queue, a fixed number of workers">
+In a shop, all customers stand in one line. There are a few cashiers. Whenever a cashier is free, the next customer goes there. Nobody plans in advance who goes to which checkout. It works itself out.
 
-Goroutines are cheap, but what they do often isn’t. If you start one for each of ten thousand downloads, all ten thousand run at once. A pool starts a few workers, and they take jobs from a shared channel until it’s empty.
+Why not open a checkout for every customer? There isn’t enough room, and most of them would be empty half of the time.
 
-Nobody assigns the jobs. Each worker takes the next one as soon as it’s free, so a slow job holds up one worker and not the others.
+It’s the same with programs. You could start one goroutine for each of ten thousand downloads, but then all ten thousand would run at once. A **worker pool** starts only a few goroutines. They take jobs from one shared channel until there are none left.
+
+</Section>
+
+<Primer
+  channels={["jobs", "results"]}
+  code={[
+    ["jobs := make(chan int, 4)", "The line of customers. This channel has room for four jobs."],
+    ["for job := range jobs {\n\t// work\n}", "What each worker does: take a job, do it, take the next one. It ends when `jobs` is closed and empty."],
+    ["close(jobs)", "Says that no more jobs will come, so that the workers can stop."],
+  ]}
+  words={[
+    ["worker", "A goroutine that does one job after another, instead of just one."],
+    ["pool", "A fixed number of workers that share the same jobs."],
+    ["queue", "Things waiting in line. Here it’s the values in the buffer of `jobs`."],
+  ]}
+/>
+
+<Simulation id="pool" look="how the workers pick up their jobs. Then change the number of workers and compare the clock at the end." />
+
+<Section title="Nobody hands out the jobs">
+
+There’s no boss in this program. Every worker receives from the same channel, and each job goes to exactly one of them. A worker that’s stuck with a slow job doesn’t hold up the others. They just keep taking the next one.
+
+You already know every piece of this: a buffered channel, `range`, `close` and a WaitGroup. A worker pool is nothing more than those four together.
 
 </Section>
 
 <Section title="More workers isn’t always faster">
 
-Go from one worker to two, and the time drops from 400 ms to 200. A third worker changes nothing here, because four jobs still take two rounds. In real programs there is also a limit somewhere else, such as the number of CPU cores or how much a database can take. Measure before you add more.
+Go from one worker to two, and the time drops from 400 ms to 200. Now try three. It’s still 200 ms! Four jobs for three workers means one full round and then one job left over, and that one needs a second round.
+
+In real programs there’s often a limit somewhere else too, such as the number of processor cores, or how many questions a database can answer at once. So measure before you add more workers.
 
 </Section>
 
 <Section title="A common mistake: nobody closes the results">
 
-Most pools also send something back. The workers can’t close `results`, because each one only knows about itself. So it’s easy to forget that somebody has to.
+Usually the workers should send something back. So there’s a second channel, `results`, and `main` reads from it with `range`. You know that this loop only ends when somebody closes the channel. But who?
 
 </Section>
 
-<Simulation id="results" />
+<Simulation id="results" look="what `main` is waiting for after the last result. Is there anybody left who could close `results`?" />
 
 <Section title="One more goroutine, just for closing">
 
-The fix is a goroutine that waits for all workers and then closes the channel. It can’t be `main`, at least not before the loop. If `main` waited there, nobody would receive the results, and the workers could never finish.
+A worker can’t close `results`, because it doesn’t know whether another worker is still going to use it.
+
+So the fixed version starts one extra goroutine. It waits for all of the workers with a WaitGroup, and then closes the channel. That’s all it does.
+
+Why can’t `main` do that itself? If `main` waited there, nobody would receive the results. The workers would be stuck with them, and `main` would wait forever.
 
 </Section>
 
 <Section title="What to remember">
 
-- A pool puts a limit on how much runs at the same time.
-- Closing `jobs` tells the workers to stop when the queue is empty.
-- Wait for the workers and close `results` in a goroutine of its own.
-- Results come back in the order they’re finished, not the order they were started.
+- A worker pool limits how many things run at the same time.
+- Close `jobs` when there’s nothing more to do, so that the workers stop.
+- When several workers send results, let a separate goroutine wait for all of them and close the channel.
+- Results come back in the order they’re finished, not in the order you asked.
 
 </Section>

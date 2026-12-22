@@ -9,6 +9,7 @@ const firstToArrive = (t: Trail) => {
 
 export const handoff: Scenario = {
   id: "handoff",
+  explains: ["make", "make.buffer", "send", "receive", "pass"],
   meets: true,
   title: "The handoff",
   controls: [{ id: "buffer", legend: "Buffer size", options: [{ value: "0", label: "0" }, { value: "1", label: "1" }] }],
@@ -110,6 +111,7 @@ func main() { //@start
 
 export const promise: Scenario = {
   id: "promise",
+  explains: ["send"],
   meets: true,
   title: "Handed over, but not finished",
   controls: [],
@@ -182,6 +184,7 @@ func main() { //@start
 
 export const mistake: Scenario = {
   id: "mistake",
+  explains: ["send", "deadlock"],
   meets: true,
   title: "Sending to yourself",
   controls: [{ id: "version", legend: "Version", options: [{ value: "broken", label: "Broken" }, { value: "fixed", label: "Fixed" }] }],
@@ -261,7 +264,7 @@ func main() { //@start
     if (params.version === "broken") switch (e.type) {
       case "make": return "`main` makes a channel with no buffer.";
       case "block": return "`main` reaches `ch <- 42` and waits for another goroutine to receive.";
-      case "deadlock": return "No other goroutine exists, so nobody will ever receive. Go sees that everyone is stuck and stops the program.";
+      case "deadlock": return "No other goroutine exists, so nobody will ever receive.";
     }
     else switch (e.type) {
       case "spawn": return "Now the send has a goroutine of its own, so it can wait without holding up `main`.";

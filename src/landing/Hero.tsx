@@ -5,19 +5,20 @@ import { useEffect, useRef, useState } from "react";
 import { createStore } from "zustand/vanilla";
 import { useStore } from "zustand";
 import { nextLesson, useProgress } from "@/content/progress";
-import { Rich } from "@/player/Rich";
-import { defaults, heights, loadSession } from "@/player/session";
-import { hue, SHAPES } from "@/player/shapes";
+import { Caption } from "@/player/Caption";
+import { defaults, heights, loadSession, type Session } from "@/player/session";
 import { Stage } from "@/player/Stage";
 import { Trace } from "@/player/Trace";
 import { PlayButton } from "@/player/Transport";
 import { usePlayback } from "@/player/usePlayback";
 import { scenarios } from "@/scenarios";
 
+/** Without the rules, so the scenes keep moving. */
+const brisk = (session: Session): Session => ({ ...session, whys: session.whys.map(() => "") });
 const scenes = [
-  { name: "Handoff", session: loadSession(scenarios.handoff, defaults(scenarios.handoff), "main") },
-  { name: "Lost update", session: loadSession(scenarios.lost, {}, "lost") },
-  { name: "Deadlock", session: loadSession(scenarios["two-locks"], defaults(scenarios["two-locks"])) },
+  { name: "Handoff", session: brisk(loadSession(scenarios.handoff, defaults(scenarios.handoff), "main")) },
+  { name: "Lost update", session: brisk(loadSession(scenarios.lost, {}, "lost")) },
+  { name: "Deadlock", session: brisk(loadSession(scenarios["two-locks"], defaults(scenarios["two-locks"]))) },
 ];
 const size = heights(scenes.map((s) => s.session));
 
@@ -59,18 +60,12 @@ export function Hero() {
   }, [store]);
 
   const toggle = () => (playing ? s.pause() : s.play());
-  const e = snap.event;
-  const actor = snap.goroutines["g" in e ? e.g : 0];
-  const label = actor.at ?? actor.next;
-  const line = label ? session.source.lines[session.source.at[label] - 1].trim() : "";
-  const lane = session.scene.lanes.find((l) => l.goroutine === actor.name)!;
-
   return (
     <div className="border-b border-line bg-stage">
       <div className="gutter hero-grid">
         <div className="[grid-area:text]">
           <h1 className="font-display text-[clamp(42px,4.4vw,64px)] leading-[1] font-semibold tracking-[-0.022em] text-balance">See what your goroutines are waiting for</h1>
-          <p className="mt-5 max-w-[40ch] text-[clamp(18px,1.5vw,20px)] leading-[1.5] text-mute text-pretty">Twelve lessons on Go concurrency. Every program plays out step by step, so you can see why it blocks, races or deadlocks.</p>
+          <p className="mt-5 max-w-[40ch] text-[clamp(18px,1.5vw,20px)] leading-[1.5] text-mute text-pretty">A Go program can do many things at once, and that’s hard to picture. So here you can watch it. Twelve lessons for beginners, one step at a time.</p>
           <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
             <Link href={next ? `/learn/${next.slug}/` : "/learn/"} className="flex min-h-12 items-center rounded-[9px] bg-go px-5 font-semibold text-go-ink hover:brightness-110">{!next ? "Look back at the lessons" : next.slug === "goroutines" ? "Start with goroutines" : `Continue with ${next.title}`}</Link>
             <Link href="/sandbox/" className="flex min-h-12 items-center font-semibold underline underline-offset-4 hover:text-chan">Open the sandbox</Link>
@@ -92,16 +87,11 @@ export function Hero() {
         </div>
 
         <div className="hero-say [grid-area:say]">
-          <p className="flex items-center gap-2.5 text-[15px]" style={hue(lane.color)}>
-            <svg viewBox="-7 -7 14 14" className="size-3 flex-none" aria-hidden="true"><path d={SHAPES[lane.color]} fill="var(--c)" /></svg>
-            <span className="font-semibold text-(--c)">{actor.name}</span>
-            <code className="truncate text-mute">{line}</code>
-          </p>
-          <p className="mt-1.5 max-w-[38em] font-display text-[clamp(19px,1.7vw,23px)] leading-[1.32] font-medium text-pretty"><Rich>{session.says[index]}</Rich></p>
+          <Caption session={session} snap={snap} />
         </div>
 
         <div className="hero-trace [grid-area:trace]">
-          <Trace session={session} rows={size.rows} index={index} last={session.run.snapshots.length - 1} speed={1} onSeek={s.seek} onToggle={toggle} />
+          <Trace session={session} rows={size.rows} index={index} last={session.run.snapshots.length - 1} speed={1} playing={playing} onSeek={s.seek} onToggle={toggle} />
         </div>
       </div>
     </div>

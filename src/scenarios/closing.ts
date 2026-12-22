@@ -5,6 +5,7 @@ import type { Scenario } from "./types";
 export const closing: Scenario = {
   id: "closing",
   title: "Saying there is no more",
+  explains: ["close", "zero"],
   controls: [{ id: "buffer", legend: "Buffer size", options: [{ value: "0", label: "0" }, { value: "2", label: "2" }] }],
   build: ({ buffer }) => go(`
 func main() {
@@ -51,6 +52,7 @@ func main() {
 export const commaOk: Scenario = {
   id: "comma-ok",
   title: "What a closed channel gives you",
+  explains: ["zero"],
   controls: [],
   plan: first("main"),
   build: () => go(`

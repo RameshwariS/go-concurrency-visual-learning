@@ -1,34 +1,58 @@
-<Simulation id="buffer" />
+<Section title="Picture a mailbox with a few slots">
 
-<Section title="A few slots between the two sides">
+Now there’s a mailbox at the door. The courier puts the parcel in and leaves. You can pick it up whenever you like. Nobody has to wait for anybody, as long as there’s a free slot.
 
-With a buffer, a send only needs a free slot. The sender leaves its value there and carries on, and the receiver picks it up later. Values come out in the order they went in.
+But the mailbox has a fixed size. When every slot is taken, the courier has to stand there with the next parcel until you take one out. And when it’s empty, you’re the one who waits.
 
-Try each **buffer size** with the sender first. The larger the buffer, the longer the sender can run ahead. But it still has to stop once every slot is taken.
+That’s a **buffered channel**. The number of slots is called the buffer size, and you choose it when you make the channel.
 
 </Section>
 
-<Section title="It only helps when one side is ahead">
+<Primer
+  channels={["ch"]}
+  code={[
+    ["ch := make(chan int, 2)", "Makes a channel with room for two values. The second number is the buffer size."],
+    ["ch <- 1", "Puts 1 into a free slot. If there’s no free slot, this line waits for one."],
+    ["<-ch", "Takes out the value that has been there the longest. If there’s none, this line waits for one."],
+    ["for i := range 3 {\n\t// work\n}", "Runs the code three times. `i` is 0, then 1, then 2."],
+  ]}
+  words={[
+    ["buffer", "The slots inside a channel, where values can wait until somebody takes them."],
+    ["full, empty", "Full means that every slot has a value in it. Empty means that none of them has."],
+  ]}
+/>
 
-Now let the receiver be the faster one. `main` waits before every value, and the buffer stays empty no matter how large it is. If the receiver is always waiting, a larger buffer changes nothing.
+<Simulation id="buffer" look="the slots inside `ch`. When does the sender have to stop, and what lets it go on?" />
 
-So a buffer is good for smoothing things out. It covers for a sender that works in bursts, or a receiver that is slow now and then. It can’t make a slow receiver keep up.
+<Section title="The sender can run ahead, but not forever">
+
+With a buffer, a send only needs a free slot. The sender leaves its value there and carries on, even if nobody is receiving yet. The values come out in the same order they went in.
+
+Try the **buffer sizes** 1, 2 and 3. With each extra slot, the sender gets a little further before it has to stop. With three slots for three values, it never stops at all.
+
+</Section>
+
+<Section title="It only helps when the sender is ahead">
+
+Now set **Who is faster** to the receiver. `main` is always at the mailbox before the next value arrives. It waits every single time, and the buffer stays empty. You could make it a hundred times larger and nothing would change.
+
+So a buffer is good for evening things out, for example when values arrive in bursts. It can’t make a slow goroutine faster.
 
 </Section>
 
 <Section title="A common mistake: a buffer that hides the problem">
 
-In the last lesson, a send and a receive in the same goroutine got stuck. Adding a buffer of 1 seems to fix that. Then somebody adds one more send.
+Remember the deadlock from the last lesson, with the send and the receive in the same goroutine? If you add a buffer of 1, that program works. So it’s fixed, right? Then somebody adds one more send.
 
 </Section>
 
-<Simulation id="overflow" />
+<Simulation id="overflow" look="the first send finishes without a receiver, because there’s a free slot. Then `main` gets to the second one." />
 
-<Section title="Pick the size for a reason">
+<Section title="Choose the size for a reason">
 
-The buffer didn’t solve the problem. It only moved it to the second value. If a program needs a certain buffer size to avoid getting stuck, it will break as soon as somebody sends more than that.
+The buffer didn’t solve the problem. It only moved it from the first value to the second. If a program works only with a buffer of a certain size, it breaks as soon as somebody sends one value more.
 
-Start without a buffer. Add one when you can say what the number stands for, such as one slot for each goroutine that will send a result.
+A good rule: start without a buffer. Add one when you can say what the number means, such as “one slot for each goroutine that will send a result”.
 
 </Section>
 
@@ -36,7 +60,7 @@ Start without a buffer. Add one when you can say what the number stands for, suc
 
 - A send waits only when the buffer is full. A receive waits only when it’s empty.
 - Values come out in the order they went in.
-- With a buffer, a finished send doesn’t mean that anyone has the value yet.
-- A buffer can hide a deadlock until there is one value more.
+- With a buffer, a finished send doesn’t mean that anybody has the value yet.
+- A buffer can hide a deadlock until there’s one value too many.
 
 </Section>

@@ -4,6 +4,7 @@ import type { Scenario } from "@/scenarios/types";
 import { endingKey, endings } from "@/sim";
 import { combinations, loadSession } from "./session";
 import { createPlayer, reach } from "./store";
+import { rules } from "./rules";
 
 const all = Object.values(scenarios) as Scenario[];
 const events = (s: ReturnType<typeof loadSession>) => s.run.snapshots.map((x) => x.event.type);
@@ -38,6 +39,17 @@ describe.each(all.map((s) => [s.id, s] as const))("scenario %s", (_, s) => {
   });
   test("every step has something to say", () => {
     for (const x of sessions) for (const t of x.says) expect(t).toMatch(/^[`A-Z0-9“].*\.$/);
+  });
+  test("a rule is explained once in a run, and never repeats the sentence above it", () => {
+    for (const x of sessions) {
+      const told = x.whys.filter(Boolean);
+      expect(new Set(told).size).toBe(told.length);
+      x.whys.forEach((why, i) => { if (why) expect(why).not.toBe(x.says[i]); });
+    }
+  });
+  test("every rule it promises comes up in some run", () => {
+    const told = new Set(sessions.flatMap((x) => x.whys));
+    for (const r of s.explains ?? []) expect(told, r).toContain(rules[r]);
   });
 });
 

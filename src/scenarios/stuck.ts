@@ -5,6 +5,7 @@ import type { Scenario } from "./types";
 export const twoLocks: Scenario = {
   id: "two-locks",
   title: "Two locks, opposite order",
+  explains: ["wait.lock", "deadlock"],
   controls: [{ id: "version", legend: "Version", options: [{ value: "broken", label: "Opposite order" }, { value: "fixed", label: "Same order" }] }],
   runs: {
     legend: "Some valid runs",
@@ -61,6 +62,7 @@ func main() {
 export const leak: Scenario = {
   id: "leak",
   title: "The goroutine nobody waits for",
+  explains: ["send"],
   controls: [{ id: "version", legend: "Version", options: [{ value: "broken", label: "Leaks" }, { value: "fixed", label: "Fixed" }] }],
   plan: first("main"),
   build: ({ version }) => go(`

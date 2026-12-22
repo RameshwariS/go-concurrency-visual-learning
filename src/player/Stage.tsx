@@ -1,7 +1,7 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion, type Transition } from "motion/react";
-import { Fragment } from "react";
+import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useTransform, type Transition } from "motion/react";
+import { Fragment, useEffect, useState } from "react";
 import type { Goroutine, Label, Snapshot, Val } from "@/sim";
 import type { Lane, Thing } from "@/scenarios/types";
 import { geometry, pitch } from "./layout";
@@ -10,6 +10,7 @@ import type { Session } from "./session";
 import { hue, SHAPES } from "./shapes";
 import { useSize } from "./useSize";
 
+const WALK: [number, number, number, number] = [0.5, 0, 0.2, 1];
 const BEND = 22;
 const PILL = 36;
 /** Average width of a bold 15px character. */
@@ -30,14 +31,20 @@ export function Stage({ session, snap, speed, tall }: { session: Session; snap: 
 const describe = (snap: Snapshot) =>
   snap.goroutines.map((g) => `${g.name} is ${g.wait ? waitingFor(g.wait, snap.channels[g.wait.on[0]]?.cap) : g.status === "ready" ? "running" : g.status}`).join(". ") + ".";
 
-interface Chip { id: string; text: Val; by: number; x: number; y: number; from?: { x: number; y: number }; h?: number }
+interface Point { x: number; y: number }
+/** A value on the stage. With `route`, it leaves from the first point once its goroutine has arrived, and passes the others. */
+interface Chip extends Point { id: string; text: Val; by: number; route?: Point[]; h?: number; /** Pushes against a channel that won't take it: 1 is down, -1 is up. */ nudge?: number }
 const chipWidth = (text: Val, h = 30) => Math.max(h, 14 + String(text).length * (h < 26 ? 7.6 : 8.5));
 
 function Drawing({ session, snap, speed, W, H, tight }: { session: Session; snap: Snapshot; speed: number; W: number; H: number; tight: boolean }) {
   const { scene, run } = session;
   const reduce = useReducedMotion();
-  const travel: Transition = reduce ? { duration: 0 } : { duration: 0.55 / speed, ease: [0.5, 0, 0.2, 1] };
+  const travel: Transition = reduce ? { duration: 0 } : { duration: 0.42 / speed, ease: WALK };
   const fade: Transition = reduce ? { duration: 0 } : { duration: 0.25 / speed };
+  // Values only fly when the run moves on by one step. After a jump, everything goes straight to its place.
+  const [seen, setSeen] = useState({ index: snap.index, forward: false });
+  if (seen.index !== snap.index) setSeen({ index: snap.index, forward: snap.index === seen.index + 1 });
+  const before = seen.forward && !reduce ? run.snapshots[snap.index - 1] : undefined;
   const last = run.snapshots.at(-1)!;
 
   const caps = Object.fromEntries(Object.values(last.channels).map((c) => [c.name, c.cap]));
@@ -78,7 +85,22 @@ function Drawing({ session, snap, speed, W, H, tight }: { session: Session; snap
     const beside = (gap: number) => scene.things.filter((t) => t.gap === gap && l.stations.some((s) => Math.abs(s.x - t.x) < 0.01)).length;
     return beside(l.row) > beside(l.row - 1) ? 1 : -1;
   };
-  const handOf = (g: Goroutine) => { const l = laneOf(g.name); const x = xOf(g); return { x, y: Y[l.row] + inward(l, x / W) * 37 }; };
+  /** Where a goroutine holds a value: next to its lane, or on it when another lane is too close to tell whose value it is. */
+  const handOf = (g: Goroutine) => {
+    const l = laneOf(g.name);
+    const x = xOf(g);
+    const crowded = [Y[l.row - 1], Y[l.row + 1]].some((y) => Math.abs(y - Y[l.row]) < 72);
+    return crowded ? { x: Math.max(17, x - pillWidth(g.name) / 2 - 20), y: Y[l.row] } : { x, y: Y[l.row] + inward(l, x / W) * 37 };
+  };
+  const pillOf = (id: number) => ({ x: xOf(snap.goroutines[id]), y: Y[laneOf(last.goroutines[id].name).row] });
+  const spotOf = (name: string) => { const t = scene.things.find((t) => t.name === name); return t && { x: t.x * W, y: cy(t) }; };
+
+  /** The goroutines this step is about. */
+  const acting = new Set(e.type === "pass" || e.type === "meet" ? [e.from, e.to] : e.type === "tick" ? e.woke : "g" in e ? [e.g] : []);
+  // One thing at a time: first the goroutine walks to its line, then it uses the channel, then the others notice.
+  const walked = !!before && [...acting].some((id) => before.goroutines[id] && xOf(before.goroutines[id]) !== xOf(snap.goroutines[id]));
+  const lead = walked ? 0.38 / speed : 0;
+  const flight = 0.6 / speed;
 
   const uses = (g: Goroutine, t: Thing) =>
     (g.wait?.on.includes(t.name) ?? false) ||
@@ -88,8 +110,13 @@ function Drawing({ session, snap, speed, W, H, tight }: { session: Session; snap
 
   const chips: Chip[] = [];
   for (const g of snap.goroutines) if (g.hand && g.status !== "done") {
-    const mem = e.type === "read" && e.g === g.id && scene.things.find((t) => t.name === e.mem);
-    chips.push({ id: `${g.hand.id}`, text: g.hand.value, by: g.hand.by, ...handOf(g), from: mem ? { x: mem.x * W, y: cy(mem) } : undefined });
+    const mine = e.type === "read" || e.type === "take" ? e.g === g.id : e.type === "pass" && e.to === g.id;
+    const source = !mine ? undefined : e.type === "read" ? spotOf(e.mem) : e.type === "take" ? spotOf(e.ch) : undefined;
+    const gate = mine && e.type === "pass" ? spotOf(e.ch) : undefined;
+    chips.push({
+      id: `${g.hand.id}`, text: g.hand.value, by: g.hand.by, ...handOf(g), route: source ? [source] : gate && e.type === "pass" ? [handOf(snap.goroutines[e.from]), gate] : undefined,
+      nudge: g.wait?.kind === "send" ? inward(laneOf(g.name), xOf(g) / W) : undefined,
+    });
   }
   for (const t of scene.things) {
     const x = t.x * W;
@@ -97,16 +124,21 @@ function Drawing({ session, snap, speed, W, H, tight }: { session: Session; snap
       if (token.by < 0) return;
       const cap = caps[t.name];
       const slot = (i - (cap - 1) / 2) * pitch(cap);
-      chips.push({ id: `${token.id}`, text: token.value, by: token.by, x, y: cy(t) + (t.flow === "down" ? -slot : slot), h: Math.min(30, pitch(cap) - 4), from: e.type === "put" && e.token.id === token.id ? handOf(snap.goroutines[e.g]) : undefined });
+      chips.push({ id: `${token.id}`, text: token.value, by: token.by, x, y: cy(t) + (t.flow === "down" ? -slot : slot), h: Math.min(30, pitch(cap) - 4), route: e.type === "put" && e.token.id === token.id ? [handOf(snap.goroutines[e.g])] : undefined });
     });
-    if (e.type === "write" && e.mem === t.name) chips.push({ id: `${e.token.id}`, text: e.token.value, by: e.g, x, y: cy(t), from: handOf(snap.goroutines[e.g]) });
+    if (e.type === "write" && e.mem === t.name) chips.push({ id: `${e.token.id}`, text: e.token.value, by: e.g, x, y: cy(t), route: [handOf(snap.goroutines[e.g])] });
     const more = e.type === "wg.done" && e.wg === t.name ? "−1" : (e.type === "wg.add" && e.wg === t.name) || (e.type === "spawn" && t.kind === "wg" && snap.waitGroups[t.name]?.count > (run.snapshots[snap.index - 1].waitGroups[t.name]?.count ?? 0)) ? "+1" : "";
-    if (more && "g" in e) chips.push({ id: `count${snap.index}`, text: more, by: e.g, x, y: cy(t) - 30, from: handOf(snap.goroutines[e.g]), h: 24 });
+    if (more && "g" in e) chips.push({ id: `count${snap.index}`, text: more, by: e.g, x, y: cy(t) - 30, route: [handOf(snap.goroutines[e.g])], h: 24 });
   }
+  const flying = before ? chips.find((c) => c.route) : undefined;
+
+  /** Closing a channel, unlocking or finishing the last task wakes whoever was waiting there. */
+  const woken = e.type === "close" || e.type === "cancel" || e.type === "wg.done" ? e.woke : e.type === "unlock" && e.woke !== null ? [e.woke] : [];
+  const origin = e.type === "close" || e.type === "cancel" ? spotOf(e.ch) : e.type === "wg.done" ? spotOf(e.wg) : e.type === "unlock" ? spotOf(e.mu) : undefined;
 
   return (
     <>
-      {session.timed && <text x="16" y="24" style={{ fontWeight: 600 }}>{snap.now} ms</text>}
+      {session.timed && <Clock now={snap.now} speed={speed} still={!before} />}
 
       <g fill="none" stroke="var(--color-line)" strokeWidth="4" strokeLinecap="round">
         {scene.lanes.map((l) => <motion.path key={l.goroutine} d={track(l)} initial={false} animate={{ opacity: born(l) ? 1 : 0 }} transition={fade} />)}
@@ -134,37 +166,65 @@ function Drawing({ session, snap, speed, W, H, tight }: { session: Session; snap
 
       {scene.empty && !deadlocked && <text textAnchor="middle" x={0.46 * W} y={Y[1] + 30}>{scene.empty}</text>}
 
-      <AnimatePresence initial={false}>
-        {chips.map(({ id, text, by, x, y, from, h = 30 }) => {
-          const color = by < 0 ? undefined : laneOf(last.goroutines[by].name).color;
-          const s = String(text);
-          const w = chipWidth(text, h);
-          return (
-            <motion.g key={id} style={color === undefined ? INK : hue(color)} initial={{ x: from?.x ?? x, y: from?.y ?? y, opacity: from ? 1 : 0 }} animate={{ x, y, opacity: 1 }} exit={{ opacity: 0 }} transition={travel}>
-              <motion.rect initial={false} animate={{ x: -w / 2, y: -h / 2, width: w, height: h }} transition={travel} rx={color ? 5 : h / 2} fill="var(--c)" />
-              <text className="mono" textAnchor="middle" y={h < 26 ? 4.5 : 5} style={{ fill: "var(--color-on)", fontWeight: 600, fontSize: h < 26 ? 12.5 : undefined }}>{s}</text>
-            </motion.g>
-          );
-        })}
-      </AnimatePresence>
-
-      {deadlocked && session.cycle && loop()}
+      {/* An empty hand: this goroutine wants a value, and it will land here. */}
+      {snap.goroutines.map((g) => (g.wait?.kind === "recv" || g.wait?.kind === "nil-recv") && !deadlocked && (
+        <motion.rect key={`${g.id}/${g.at}`} className="wanted" style={hue(laneOf(g.name).color)} x={handOf(g).x - 14} y={handOf(g).y - 14} width="28" height="28" rx="5" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ ...fade, delay: lead }} />
+      ))}
 
       {scene.lanes.map((l) => {
         const g = born(l);
         const w = pillWidth(l.goroutine);
         return (
           <g key={l.goroutine} style={hue(l.color)}>
-            <motion.g className="pill" data-status={g?.status ?? "ready"} data-frozen={deadlocked || undefined} initial={false}
+            <motion.g className="pill" data-status={g?.status ?? "ready"} data-frozen={deadlocked || undefined} data-acting={(g && acting.has(g.id)) || undefined} initial={false}
               animate={{ x: g ? xOf(g) : start(l), y: g || !l.from ? Y[l.row] : Y[parentRow(l)], opacity: g ? 1 : 0 }} transition={travel}>
               <rect className="halo" x={-w / 2} y={-PILL / 2} width={w} height={PILL} rx={PILL / 2} />
-              <rect className="body" x={-w / 2} y={-PILL / 2} width={w} height={PILL} rx={PILL / 2} />
-              <path className="mark" d={SHAPES[l.color]} transform={`translate(${17 - w / 2})`} />
-              <text x={30 - w / 2} y="5">{l.goroutine}</text>
+              {before && g && acting.has(g.id) && <rect key={snap.index} className="ping" x={-w / 2} y={-PILL / 2} width={w} height={PILL} rx={PILL / 2} style={{ animationDuration: `${0.7 / speed}s`, animationDelay: `${lead}s` }} />}
+              <g className="face">
+                <rect className="body" x={-w / 2} y={-PILL / 2} width={w} height={PILL} rx={PILL / 2} />
+                <path className="mark" d={SHAPES[l.color]} transform={`translate(${17 - w / 2})`} />
+                <text x={30 - w / 2} y="5">{l.goroutine}</text>
+              </g>
             </motion.g>
           </g>
         );
       })}
+
+      {/* Values are drawn over the goroutines, so you never lose sight of one on its way. */}
+      {/* The tail behind a value in flight. */}
+      {flying && <Streak key={`tail${snap.index}`} points={[...flying.route!, flying]} color={flying.by < 0 ? undefined : laneOf(last.goroutines[flying.by].name).color} width={14} delay={lead} time={flight} />}
+
+      <AnimatePresence initial={false}>
+        {chips.map(({ id, text, by, x, y, route, nudge, h = 30 }) => {
+          const color = by < 0 ? undefined : laneOf(last.goroutines[by].name).color;
+          const s = String(text);
+          const w = chipWidth(text, h);
+          const path = before && route;
+          // It walks along with its goroutine first, slows down at the channel, and then goes on.
+          const stops = path ? [null, path[0], ...path.slice(1).flatMap((p) => [p, p]), { x, y }] : [];
+          const total = lead + flight;
+          const times = path ? [0, lead / total, ...(path.length > 1 ? [(lead + flight * 0.42) / total, (lead + flight * 0.55) / total] : []), 1] : [];
+          const move: Transition = path ? { duration: total, times, ease: path.length > 1 ? [WALK, "easeIn", "linear", "easeOut"] : [WALK, "easeInOut"] } : { ...travel, delay: flying && !path && !route ? lead : 0 };
+          return (
+            <motion.g key={id} style={color === undefined ? INK : hue(color)} initial={{ x: path?.[0].x ?? x, y: path?.[0].y ?? y, opacity: 0 }}
+              animate={path ? { x: stops.map((p) => p && p.x), y: stops.map((p) => p && p.y), opacity: 1 } : { x, y, opacity: 1 }} exit={{ opacity: 0 }}
+              transition={reduce ? { duration: 0 } : { ...move, opacity: { duration: 0.15 / speed, delay: lead } }}>
+              <g className={nudge && !deadlocked ? "nudge" : undefined} style={{ "--d": `${(nudge ?? 0) * 5}px` } as React.CSSProperties}>
+                <motion.rect initial={false} animate={{ x: -w / 2, y: -h / 2, width: w, height: h }} transition={travel} rx={color ? 5 : h / 2} fill="var(--c)" />
+                <text className="mono" textAnchor="middle" y={h < 26 ? 4.5 : 5} style={{ fill: "var(--color-on)", fontWeight: 600, fontSize: h < 26 ? 12.5 : undefined }}>{s}</text>
+              </g>
+            </motion.g>
+          );
+        })}
+      </AnimatePresence>
+      {flying && <Ripple key={`land${snap.index}`} at={flying} color={flying.by < 0 ? undefined : laneOf(last.goroutines[flying.by].name).color} delay={lead + flight * 0.9} speed={speed} />}
+
+      {/* The news reaches everyone who was waiting for it. */}
+      {before && origin && woken.map((id) => <Streak key={`wake${snap.index}/${id}`} points={[origin, pillOf(id)]} color={"g" in e && e.type !== "close" && e.type !== "cancel" ? laneOf(last.goroutines[e.g].name).color : undefined} width={6} delay={lead + (e.type === "wg.done" ? flight : 0.1)} time={0.45 / speed} />)}
+
+      {deadlocked && session.cycle && loop()}
+
+      <AnimatePresence initial={false}>{e.type === "print" && printed(e.g, e.text)}</AnimatePresence>
     </>
   );
 
@@ -188,7 +248,7 @@ function Drawing({ session, snap, speed, W, H, tight }: { session: Session; snap
           return (
             <Fragment key={l.goroutine}>
               <motion.rect className="arm" x={x - 21} y={top} width="42" height={low - top} style={{ ...hue(l.color), originY: above ? 1 : 0 }}
-                initial={false} animate={{ scaleY: on ? 1 : 0, opacity: on ? 1 : 0 }} transition={reduce ? travel : { duration: 0.35 / speed, ease: [0.2, 0.7, 0.2, 1] }} />
+                initial={false} animate={{ scaleY: on ? 1 : 0, opacity: on ? 1 : 0 }} transition={reduce ? travel : { duration: 0.3 / speed, delay: on ? lead * 0.8 : 0, ease: [0.2, 0.7, 0.2, 1] }} />
               {on && away && <path d={`M${xOf(g)} ${Y[l.row]}H${x}`} style={hue(l.color)} stroke="var(--c)" strokeWidth="4" strokeDasharray="5 5" fill="none" />}
             </Fragment>
           );
@@ -221,14 +281,14 @@ function Drawing({ session, snap, speed, W, H, tight }: { session: Session; snap
         {t.kind === "mutex" && (
           <g className="box" data-held={holder !== null || undefined}>
             <rect x={x - 20} y={y - 20} width="40" height="40" rx="10" />
-            <path d={holder === null ? `M${x - 5} ${y - 2}v-4.5a5 5 0 0 1 9.6-2` : `M${x - 5} ${y - 2}v-4a5 5 0 0 1 10 0v4`} />
+            <path className="shackle" d={`M${x - 5} ${y - 2}v-4a5 5 0 0 1 10 0v4`} />
             <path className="solid" d={`M${x - 8} ${y - 2}h16v10h-16z`} />
           </g>
         )}
         {(t.kind === "wg" || t.kind === "mem") && (
           <g className="box" data-bad={racing || undefined}>
             <rect x={x - wide} y={y - half} width={wide * 2} height={half * 2} rx={t.kind === "wg" ? half : 6} />
-            <text className="mono" textAnchor="middle" x={x} y={y + 6} style={{ fontSize: 17, fontWeight: 600, fill: "var(--color-ink)" }}>{String(t.kind === "wg" ? (snap.waitGroups[t.name]?.count ?? 0) : snap.memory[t.name]?.value)}</text>
+            <Roll x={x} y={y + 6} value={String(t.kind === "wg" ? (snap.waitGroups[t.name]?.count ?? 0) : snap.memory[t.name]?.value)} delay={before ? lead + flight * 0.8 : 0} speed={speed} still={!before} />
           </g>
         )}
         <text x={x + spot.side * (wide + 11)} y={!spot.side ? (t.kind === "chan" && !t.role ? y - half - 6 : y + half + 15) : spot.short ? y + 5 : y - 2} textAnchor={!spot.side ? "middle" : spot.side < 0 ? "end" : "start"} className="mono" stroke={spot.side ? undefined : "var(--color-stage)"} strokeWidth="5" strokeLinejoin="round" style={{ paintOrder: "stroke", fill: t.kind === "chan" ? "var(--color-chan)" : "var(--color-ink)", fontWeight: 600, fontSize: !spot.side ? 12.5 : tight ? 15 : 16 }}>{title()}</text>
@@ -243,6 +303,7 @@ function Drawing({ session, snap, speed, W, H, tight }: { session: Session; snap
         const stuck = session.waits.find((w) => w.on === t.name)!;
         return { text: stuck.kind === "send" ? "no one left to receive" : stuck.kind === "recv" ? "no one left to send" : "no one can free it", bad: true };
       }
+      if (e.type === "write" && e.mem === t.name && e.old === e.token.value) return { text: `${e.old} → ${e.token.value}, lost`, bad: true };
       if (t.kind === "mem") return racing ? { text: "data race", bad: true } : { text: "shared" };
       if (t.kind === "wg") return { text: "counter" };
       if (t.kind === "mutex") return { text: holder === null ? "unlocked" : `held by ${last.goroutines[holder].name}` };
@@ -311,10 +372,31 @@ function Drawing({ session, snap, speed, W, H, tight }: { session: Session; snap
           <text className="own" x={x + pillWidth(l.goroutine) / 2 + 9} y={Y[l.row] + 5} stroke="var(--color-stage)" strokeWidth="8" strokeLinejoin="round" style={{ paintOrder: "stroke", ...(bad ? { fill: "var(--color-fault)" } : {}) }}>{wait}</text>
         )}
         {g && wait && !middle && (
-          <motion.text key={wait} className="own" textAnchor="middle" x={Math.max(w / 2 + (session.timed && !l.row ? 68 : 8), Math.min(W - w / 2 - 8, x))} y={l.row ? Y[l.row] + 64 : Y[0] - 56}
-            style={bad ? { fill: "var(--color-fault)" } : undefined} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={reduce ? fade : { ...fade, delay: 0.3 / speed }}>{wait}</motion.text>
+          <motion.text key={wait} className="own" textAnchor="middle" x={Math.max(w / 2 + (session.timed && !l.row ? 96 : 8), Math.min(W - w / 2 - 8, x))} y={l.row ? Y[l.row] + 64 : Y[0] - 56}
+            style={bad ? { fill: "var(--color-fault)" } : undefined} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={reduce ? fade : { ...fade, delay: lead + 0.12 / speed }}>{wait}</motion.text>
         )}
       </g>
+    );
+  }
+
+  /** What a goroutine prints, in a speech bubble on its own lane, where no label ever is. */
+  function printed(id: number, text: string) {
+    const { x, y } = pillOf(id);
+    const l = laneOf(last.goroutines[id].name);
+    const gap = pillWidth(l.goroutine) / 2 + 13;
+    const right = W - 4 - (x + gap);
+    const left = x - gap - 4;
+    const side = right >= text.length * 8.5 + 22 || right >= left ? 1 : -1;
+    const fits = Math.max(3, Math.floor(((side > 0 ? right : left) - 22) / 8.5));
+    const shown = text.length > fits ? `${text.slice(0, fits - 1)}…` : text;
+    const w = shown.length * 8.5 + 20;
+    const edge = x + side * gap;
+    return (
+      <motion.g key={`print${snap.index}`} className="bubble" style={{ ...hue(l.color), originX: side > 0 ? 0 : 1, originY: 0.5 }} initial={{ opacity: 0, scale: reduce ? 1 : 0.5 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
+        transition={reduce ? { duration: 0 } : { type: "spring", duration: 0.45 / speed, bounce: 0.35, delay: before ? lead : 0, opacity: { duration: 0.12 / speed, delay: before ? lead : 0 } }}>
+        <path d={side > 0 ? `M${edge - 7} ${y}l8 -6v-1a8 8 0 0 1 8 -8h${w - 16}a8 8 0 0 1 8 8v14a8 8 0 0 1 -8 8h${16 - w}a8 8 0 0 1 -8 -8v-1z` : `M${edge + 7} ${y}l-8 -6v-1a8 8 0 0 0 -8 -8h${16 - w}a8 8 0 0 0 -8 8v14a8 8 0 0 0 8 8h${w - 16}a8 8 0 0 0 8 -8v-1z`} />
+        <text className="mono" textAnchor="middle" x={edge + side * (1 + w / 2)} y={y + 5}>{shown}</text>
+      </motion.g>
     );
   }
 
@@ -391,4 +473,52 @@ function Drawing({ session, snap, speed, W, H, tight }: { session: Session; snap
       </g>
     );
   }
+}
+
+/** A short tail that runs along a path once and is gone. */
+function Streak({ points, color, width, delay, time }: { points: Point[]; color?: number; width: number; delay: number; time: number }) {
+  return (
+    <motion.path className="streak" style={color === undefined ? undefined : hue(color)} d={points.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join("")} fill="none" strokeWidth={width} strokeLinecap="round"
+      initial={{ pathLength: 0, pathOffset: 0, opacity: 0 }} animate={{ pathLength: [0, 0.4, 0.4, 0], pathOffset: [0, 0.05, 0.5, 1], opacity: [0, 0.45, 0.45, 0] }} transition={{ delay, duration: time * 1.1, times: [0, 0.25, 0.65, 1], ease: "linear" }} />
+  );
+}
+
+/** Marks the moment a value lands. */
+function Ripple({ at, color, delay, speed }: { at: Point; color?: number; delay: number; speed: number }) {
+  return <motion.circle className="streak" style={color === undefined ? undefined : hue(color)} cx={at.x} cy={at.y} fill="none" strokeWidth="2.5" initial={{ r: 14, opacity: 0 }} animate={{ r: 30, opacity: [0, 0.8, 0] }} transition={{ delay, duration: 0.45 / speed, ease: "easeOut" }} />;
+}
+
+/** A number that rolls over when it changes. The old one stays until the change has landed. */
+function Roll({ x, y, value, delay, speed, still }: { x: number; y: number; value: string; delay: number; speed: number; still: boolean }) {
+  const [landed, setLanded] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setLanded(value), still ? 0 : delay * 1000);
+    return () => clearTimeout(timer);
+  }, [value, delay, still]);
+  const shown = still ? value : landed;
+  return (
+    <AnimatePresence initial={false}>
+      <motion.text key={shown} className="mono" textAnchor="middle" x={x} y={y} style={{ fontSize: 17, fontWeight: 600, fill: "var(--color-ink)" }}
+        initial={{ opacity: 0, translateY: still ? 0 : -14 }} animate={{ opacity: 1, translateY: 0 }} exit={{ opacity: 0, translateY: still ? 0 : 14 }} transition={{ duration: still ? 0 : 0.25 / speed }}>{shown}</motion.text>
+    </AnimatePresence>
+  );
+}
+
+/** Simulated time. It runs forward to the next moment something happens. */
+function Clock({ now, speed, still }: { now: number; speed: number; still: boolean }) {
+  const ms = useMotionValue(now);
+  const text = useTransform(ms, (v) => `${Math.round(v)} ms`);
+  const turn = useTransform(ms, (v) => v * 7.2);
+  useEffect(() => {
+    if (still) { ms.set(now); return; }
+    const run = animate(ms, now, { duration: 0.7 / speed, ease: "easeInOut" });
+    return () => run.stop();
+  }, [now, speed, still, ms]);
+  return (
+    <g className="clock">
+      <circle cx="24" cy="19" r="8" />
+      <motion.path d="M24 19V13.5" style={{ rotate: turn, transformBox: "view-box", transformOrigin: "24px 19px" }} />
+      <motion.text x="39" y="24" style={{ fontWeight: 600 }}>{text}</motion.text>
+    </g>
+  );
 }

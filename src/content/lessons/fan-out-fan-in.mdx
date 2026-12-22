@@ -1,42 +1,66 @@
-<Simulation id="fan" />
+<Section title="Picture counting votes">
 
-<Section title="Out to many, back into one">
+There’s a large pile of ballots to count. One person would need all night. So the pile is split between several people, they all count at the same time, and at the end their numbers go to one person who puts them together.
 
-Fan-out means that several goroutines receive from the same channel. Every value goes to exactly one of them, so the work is split without any extra code. Fan-in is the way back: several goroutines send on one channel, and a single receiver collects everything.
+Splitting the pile is called **fan-out**. Bringing the results back together is called **fan-in**. The names come from the shape: the lines spread out like a fan, and then come together again.
 
-It’s how you speed up the slowest stage of a pipeline. Instead of one `square`, you run as many as you need.
+You’d use this when one stage of a pipeline is too slow. Instead of one goroutine for that stage, you run several.
+
+</Section>
+
+<Primer
+  channels={["in", "out"]}
+  code={[
+    ["for n := range in {\n\tout <- n * 10\n}", "What every worker does. They all receive from the same `in` and all send to the same `out`."],
+    ["go func() {\n\twg.Wait()\n\tclose(out)\n}()", "A goroutine that waits until all the workers are finished, and then closes `out`. We call it the closer."],
+  ]}
+  words={[
+    ["fan-out", "Several goroutines receive from one channel, so the work is split between them."],
+    ["fan-in", "Several goroutines send on one channel, so the results come together in one place."],
+  ]}
+/>
+
+<Simulation id="fan" look="each number going to only one of the two workers, and all the results coming back through the same channel." />
+
+<Section title="Splitting the work is free">
+
+You don’t have to decide which worker gets which number. If several goroutines receive from the same channel, every value goes to exactly one of them. Whoever is free takes the next one.
+
+If that sounds like the worker pool, you’re right. It’s the same idea, used as one stage of a pipeline.
 
 </Section>
 
 <Section title="The order gets lost on the way">
 
-Compare the two runs. The numbers went in as 1, 2, 3, and one run gives back 20, 30, 10. Whoever finishes first sends first.
+Compare the two runs. The numbers go in as 1, 2, 3. In one run, the results come out as 20, 30, 10. Whoever is finished first sends first.
 
-If you need the original order, send the position together with the value and sort at the end. Or write each result straight into its own place in a slice.
+Often that doesn’t matter. If it does, send the position along with each value and sort them at the end. Or let every goroutine write its result into its own place in a slice.
 
 </Section>
 
 <Section title="A common mistake: every sender closes">
 
-With one sender the rule was simple: the sender closes. Here two goroutines send on the same channel, and each of them follows that rule.
+You’ve learned that the sender closes the channel. Now there are two senders, and each of them follows that rule.
 
 </Section>
 
-<Simulation id="double-close" />
+<Simulation id="double-close" look="the moment when the first sender closes `out`. Is the other one finished by then? Try all three runs." />
 
 <Section title="With many senders, none of them closes">
 
-Each sender only knows that it is done. It can’t know about the others. So a separate goroutine waits for all of them with a WaitGroup and closes the channel once. It’s the same closer you saw in the worker pool.
+Each sender only knows that it’s finished itself. It can’t know about the others. So neither of them should close the channel.
 
-The run that loses a value is the worst of the three. The other two crash, so you’d notice.
+The fix is the closer from the worker pool: one extra goroutine that waits for all of them and closes the channel once.
+
+Of the three broken runs, the one that loses a value is the worst. The other two crash, so at least you’d notice. This one gives you a wrong result and says nothing.
 
 </Section>
 
 <Section title="What to remember">
 
-- Many receivers on one channel share the work. Each value goes to one of them.
-- Many senders on one channel merge their results.
-- Expect the results in any order.
-- Close a shared channel once, after every sender is done.
+- Several receivers on one channel share the work. Each value goes to only one of them.
+- Several senders on one channel bring their results together.
+- The results can come in any order.
+- Close a shared channel once, after all of the senders are finished.
 
 </Section>

@@ -1,3 +1,4 @@
+import type { Rule } from "@/player/rules";
 import type { Goroutine, Label, Plan, Program, SimEvent, Snapshot, Trail } from "@/sim";
 
 export type Params = Record<string, string>;
@@ -90,4 +91,6 @@ export interface Scenario {
   question?: (p: Params, runKey: string) => Question | undefined;
   /** Text for a step, when the general wording is not good enough. */
   say?: (t: Telling) => string | undefined;
+  /** The rules this program is a good example of. They are shown the first time they come up. */
+  explains?: Rule[];
 }

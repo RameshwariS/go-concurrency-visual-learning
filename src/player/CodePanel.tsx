@@ -1,10 +1,9 @@
 import { useEffect, useRef } from "react";
-import type { CodeLines, TokenKind } from "@/components/highlight";
+import type { CodeLines } from "@/components/highlight";
+import { TOKEN } from "@/components/tokens";
 import type { Snapshot } from "@/sim";
 import type { Session } from "./session";
 import { hue, SHAPES } from "./shapes";
-
-const KIND: Record<TokenKind, string> = { plain: "", quiet: "text-mute", channel: "text-chan", comment: "text-mute italic" };
 
 /**
  * The program, with a marker on the line each goroutine has reached. `rows` is the longest version, so switching never moves the page.
@@ -43,11 +42,20 @@ export function CodePanel({ lines, rows, scrolls, session, snap, wrong, children
   return (
     <div ref={box} className="player-code overflow-x-auto font-mono text-[15px] font-medium [font-variant-ligatures:none] @max-[560px]:text-[14px]" data-long={rows > 14 || undefined} style={{ "--rows": rows, "--marks": `${6 + share * 14}px`, "--bar": scrolls ? "15px" : "0px" } as React.CSSProperties} data-edit={children ? true : undefined} {...(children ? {} : { tabIndex: 0, role: "region", "aria-label": "Go code" })}>
       <div className="relative min-w-max">
+      {/* One bar per goroutine. It slides along as the goroutine moves from line to line. */}
+      {snap?.goroutines.map((g) => {
+        const label = g.at ?? g.next;
+        const line = label ? session.source.at[label] : 1;
+        const color = session.scene.lanes.find((l) => l.goroutine === g.name)!.color;
+        const here = marks.get(line);
+        const top = here?.find((m) => m.acting) ?? here?.[0];
+        return <div key={g.id} className="code-bar" aria-hidden="true" data-on={top?.color === color ? (top.acting ? "acting" : "waiting") : undefined} style={{ ...hue(color), transform: `translateY(${(line - 1) * 100}%)` }} />;
+      })}
       {lines.map((tokens, i) => {
         const here = marks.get(i + 1);
         const mark = here?.find((m) => m.acting) ?? here?.[0];
         return (
-          <div key={i} className="code-line grid min-w-max grid-cols-[42px_var(--marks)_1fr] pr-4 whitespace-pre [tab-size:3] @max-[560px]:grid-cols-[34px_var(--marks)_1fr]"
+          <div key={i} className="code-line relative grid min-w-max grid-cols-[42px_var(--marks)_1fr] pr-4 whitespace-pre [tab-size:3] @max-[560px]:grid-cols-[34px_var(--marks)_1fr]"
             style={mark && hue(mark.color)} data-on={mark ? (mark.acting ? "acting" : "waiting") : undefined} data-wrong={wrong === i + 1 || undefined}>
             <span className="pr-2.5 text-right text-[13px] text-mute" aria-hidden="true">{i + 1}</span>
             <span className="flex gap-0.5 pl-0.5" aria-hidden="true">
@@ -57,7 +65,7 @@ export function CodePanel({ lines, rows, scrolls, session, snap, wrong, children
                 </svg>
               ))}
             </span>
-            <span>{tokens.length ? tokens.map(([text, kind], k) => <span key={k} className={KIND[kind]}>{text}</span>) : " "}</span>
+            <span>{tokens.length ? tokens.map(([text, kind], k) => <span key={k} className={TOKEN[kind]}>{text}</span>) : " "}</span>
           </div>
         );
       })}

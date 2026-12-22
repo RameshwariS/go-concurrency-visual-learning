@@ -1,5 +1,5 @@
-/** Working title. Change it here and it changes everywhere. */
+/** Change the name here and it changes everywhere. */
 export const site = {
-  name: "Rendezvous",
-  description: "Go concurrency, step by step. Watch goroutines wait, meet and get stuck.",
+  name: "Go Lanes",
+  description: "Go concurrency for beginners. Watch goroutines run, wait and get stuck, one step at a time.",
 };

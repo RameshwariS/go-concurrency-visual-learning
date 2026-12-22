@@ -5,6 +5,7 @@ import type { Scenario } from "./types";
 export const lost: Scenario = {
   id: "lost",
   title: "Adding 1, twice",
+  explains: ["read", "write"],
   controls: [],
   runs: {
     legend: "Valid runs",
@@ -58,6 +59,7 @@ func main() {
 export const locked: Scenario = {
   id: "locked",
   title: "One at a time",
+  explains: ["wait.lock", "unlock"],
   controls: [],
   runs: {
     legend: "Who gets the lock first",
@@ -109,6 +111,7 @@ func main() {
 export const halfLock: Scenario = {
   id: "half-lock",
   title: "Locking only the write",
+  explains: ["read"],
   controls: [{ id: "version", legend: "Version", options: [{ value: "broken", label: "Broken" }, { value: "fixed", label: "Fixed" }] }],
   plan: turns(),
   build: ({ version }) => go(version === "broken" ? `

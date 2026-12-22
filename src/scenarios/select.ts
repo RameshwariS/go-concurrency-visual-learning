@@ -4,6 +4,7 @@ import type { Scenario } from "./types";
 
 export const either: Scenario = {
   id: "either",
+  explains: ["wait.select"],
   meets: true,
   title: "Waiting on two channels",
   controls: [],
@@ -96,6 +97,7 @@ func main() {
 export const timeout: Scenario = {
   id: "timeout",
   title: "Giving up after a while",
+  explains: ["tick"],
   controls: [{ id: "work", legend: "The work takes", options: [{ value: "80", label: "80 ms" }, { value: "20", label: "20 ms" }] }],
   plan: first("main"),
   build: ({ work }) => go(`
@@ -137,6 +139,7 @@ func main() {
 export const deafBreak: Scenario = {
   id: "deaf-break",
   title: "The break that doesn’t break",
+  explains: ["zero"],
   controls: [{ id: "version", legend: "Version", options: [{ value: "broken", label: "Broken" }, { value: "fixed", label: "Fixed" }] }],
   plan: first("main"),
   build: ({ version }) => go(version === "broken" ? `

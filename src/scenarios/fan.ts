@@ -13,6 +13,7 @@ const handIn = (pick: "lowest" | "highest"): Plan => (ready, now) => {
 export const fan: Scenario = {
   id: "fan",
   title: "Split the work, merge the results",
+  explains: ["wait.wg"],
   controls: [],
   runs: {
     legend: "Some valid runs",
@@ -76,6 +77,7 @@ func main() {
 export const doubleClose: Scenario = {
   id: "double-close",
   title: "Everyone closes the door",
+  explains: ["panic"],
   controls: [{ id: "version", legend: "Version", options: [{ value: "broken", label: "Broken" }, { value: "fixed", label: "Fixed" }] }],
   runs: {
     legend: "Some valid runs",

@@ -1,48 +1,76 @@
-<Simulation id="hello" />
+<Section title="Picture a kitchen with a helper">
+
+You’re cooking alone, so you do one thing after another: chop the vegetables, boil the water, set the table. A normal Go program works like that too. It runs one line, then the next.
+
+Now a friend comes to help. You say “please make tea” and go straight back to chopping. You don’t stand next to them until the tea is ready. Two things are now happening side by side, and you can’t be sure which one is finished first.
+
+In Go, that friend is a **goroutine**. Writing `go` in front of a function call is how you ask for help. Your own work is a goroutine too, and it’s called `main`. There’s one strict rule: when `main` leaves, the kitchen closes, even if the tea isn’t ready.
+
+</Section>
+
+<Primer
+  legend="open"
+  code={[
+    ["go save()", "Starts the function `save` in a new goroutine and goes straight on to the next line."],
+    ["go func() {\n\t// work\n}()", "Does the same with a function that’s written on the spot and has no name. The `()` at the end is what calls it."],
+    ["func main() {\n\t// work\n}", "The first goroutine. When this function ends, the whole program ends."],
+  ]}
+  words={[
+    ["goroutine", "A function that runs on its own, next to the rest of the program."],
+    ["return", "What a function does when it’s finished. That can be at a `return`, or simply after its last line."],
+    ["run", "One time that the program is executed. The same program can behave differently from run to run."],
+  ]}
+/>
+
+<Simulation id="hello" look="what `main` does right after the `go` line. Does `greeter` get to print before `main` reaches its end?" />
 
 <Section title="The program doesn’t wait for them">
 
-`go` starts a function and moves on to the next line right away. From then on two goroutines can run, and Go decides who gets a turn and when.
+After the `go` line, two goroutines are ready to run. Your computer can only do a few things at the same time, so Go decides who gets a turn and when. You can’t see that decision in the code, and it can be different every time.
 
-Switch between the three **valid runs**. They all come from the same code. `main` is a goroutine too, but a special one. When it returns, the program ends, and whatever the others were doing is cut off.
+That’s why there are three **valid runs** here. Valid means that Go allows it. Switch between them under the code. It’s the same program each time, but once “hello” is missing, because `main` got to its end first.
 
 </Section>
 
 <Section title="Starting order isn’t running order">
 
-You might expect goroutines to run in the order you start them. They often don’t. Go only promises that a goroutine starts running after the `go` statement. It says nothing about which of several goroutines goes first.
+Say you ask three friends for help, one after the other. The one you asked first doesn’t have to be the one who starts first. Goroutines are the same. Go only promises that a goroutine starts running at some point after the `go` statement.
 
 </Section>
 
-<Simulation id="order" />
+<Simulation id="order" look="the order in which the three goroutines start, and then the order of the lines in the output." />
 
-<Section title="Order has to come from you">
+<Section title="If order matters, you have to create it">
 
-There are six possible orders here, and you can look at three of them. If your program needs a certain order, something in the code has to create it. That’s what channels, WaitGroups and locks are for, and the next lessons cover each of them.
+Three goroutines can print in six different orders, and you can look at three of them here. All six are correct. If your program needs one certain order, something in the code has to make sure of it. That’s what WaitGroups, channels and locks are for, and you’ll meet each of them in the next lessons.
 
-Each goroutine prints its own number because every round of the loop has its own `i`. That is true since Go 1.22. In older code you may still see `i := i` inside the loop, which did the same thing by hand.
+Did you notice that each goroutine prints its own number? Every round of the loop has its own `i`, so the goroutines don’t get in each other’s way. That’s true since Go 1.22. In older code you may see an extra line, `i := i`, that did this by hand.
 
 </Section>
 
 <Section title="A common mistake: sleeping until it’s probably done">
 
-A sleep looks like an easy way to wait. It works on your machine for as long as your guess is long enough. Run this one and see what happens when the work takes longer than you thought.
+`main` has to wait somehow, or the others are cut off. The first idea many people have is a short pause with `time.Sleep`. That’s like telling your friend “I’ll leave in five minutes, the tea should be ready by then”.
+
+Here the work takes 80 ms, but `main` waits only 50. (A millisecond, or ms, is a thousandth of a second.)
 
 </Section>
 
-<Simulation id="sleepy" />
+<Simulation id="sleepy" look="the clock in the corner. What time is it when `main` wakes up, and how much work is left at that moment?" />
 
 <Section title="Wait for the work, not for the clock">
 
-A longer sleep doesn’t fix it. It makes the program slower on good days and still wrong on bad ones. The fixed version waits for the goroutine itself, with a WaitGroup, so it takes exactly as long as the work does.
+A longer sleep doesn’t really fix this. On a good day your program is slower than it has to be, and on a bad day it’s still wrong.
+
+Now choose **WaitGroup** under the code. This version waits for the goroutine itself, so it takes exactly as long as the work does. How that works is the next lesson.
 
 </Section>
 
 <Section title="What to remember">
 
-- `go f()` starts `f` and doesn’t wait for it.
-- When `main` returns, every other goroutine is stopped.
-- Without coordination, any order is possible.
-- `time.Sleep` is never a way to wait for work.
+- `go f()` starts `f` in a new goroutine and doesn’t wait for it.
+- When `main` returns, the program ends, and every other goroutine is cut off.
+- Goroutines can run in any order, unless your code makes sure of one.
+- Don’t use `time.Sleep` to wait for work. You’d only be guessing.
 
 </Section>

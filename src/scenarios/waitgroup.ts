@@ -5,6 +5,7 @@ import type { Scenario } from "./types";
 export const counter: Scenario = {
   id: "counter",
   title: "Waiting for two tasks",
+  explains: ["spawn.wg", "wg.add", "wait.wg", "wg.done"],
   controls: [{ id: "style", legend: "Written with", options: [{ value: "go", label: "wg.Go" }, { value: "add", label: "Add and Done" }] }],
   runs: {
     legend: "Who gets there first",
@@ -62,6 +63,7 @@ func main() {
 export const lateAdd: Scenario = {
   id: "late-add",
   title: "Counting too late",
+  explains: ["spawn"],
   controls: [{ id: "version", legend: "Version", options: [{ value: "broken", label: "Broken" }, { value: "fixed", label: "Fixed" }] }],
   plan: first("main"),
   build: ({ version }) => go(version === "broken" ? `

@@ -70,7 +70,7 @@
   /* The sandbox: a see-through text field sits exactly on top of the colored lines. */
   .player-code[data-edit] { font-size: 15px; line-height: 25px; }
   .code-line[data-wrong] { background: color-mix(in oklab, var(--color-fault) 18%, transparent); }
-  .sandbox-grid .player-say { min-height: 124px; }
+  .sandbox-grid .player-say { min-height: 140px; }
   /* A long program scrolls next to the scene, so the controls stay in reach. */
   @container (min-width: 901px) { .sandbox-grid .player-code { flex: 1 1 0; min-height: 350px; overflow-y: auto; } }
   .code-field {
@@ -92,7 +92,7 @@
     .player-code { line-height: 24px; padding-block: 12px; }
     .player-output { height: 88px; padding-block: 8px; }
   }
-  @container (max-width: 900px) { .player-say { min-height: 154px; } }
+  @container (max-width: 900px) { .player-say { min-height: 150px; } }
   @container (max-width: 560px) { .player-stage { min-height: var(--tight); } }
   /* On phones the scene stays in view while you read the code under it. */
   @container (max-width: 560px) {
@@ -105,6 +105,10 @@
   .stage-svg .own { font-weight: 600; fill: var(--c); }
 
   .pill .body { fill: var(--c); stroke: var(--c); stroke-width: 2; transition: fill 0.3s; }
+  .pill .face { transform-box: fill-box; transform-origin: center; transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .pill[data-acting] .face { transform: scale(1.07); }
+  .pill .ping { fill: none; stroke: var(--c); stroke-width: 3; opacity: 0; animation: ping 0.7s ease-out both; transform-box: fill-box; transform-origin: center; }
+  @keyframes ping { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(1.35, 1.9); } }
   .pill text { fill: var(--color-on); font-weight: 600; font-size: 15px; }
   .pill .mark { fill: var(--color-on); }
   .pill .halo { fill: none; stroke: var(--c); stroke-width: 2; opacity: 0; }
@@ -117,14 +121,26 @@
   .pill[data-status="blocked"]:not([data-frozen]) .halo { animation: halo 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
   @keyframes halo { from { opacity: 0.8; transform: scale(1); } to { opacity: 0; transform: scale(1.22, 1.6); } }
 
+  /* A sender leans on the channel. A receiver holds out an empty hand. */
+  .nudge { animation: nudge 1.5s ease-in-out infinite; }
+  @keyframes nudge { 0%, 55%, 100% { transform: none; } 75% { transform: translateY(var(--d)); } }
+  .wanted { fill: color-mix(in oklab, var(--c) 10%, var(--color-stage)); stroke: var(--c); stroke-width: 2; stroke-dasharray: 4 4; animation: wanted 1.6s linear infinite; }
+  @keyframes wanted { to { stroke-dashoffset: -16; } }
+  .streak { stroke: var(--c, var(--color-chan)); }
+  .bubble path { fill: var(--color-raise); stroke: var(--c); stroke-width: 2; stroke-linejoin: round; }
+  .bubble text { fill: var(--color-ink); font-weight: 600; }
+  .clock :is(circle, path) { fill: none; stroke: var(--color-mute); stroke-width: 2; stroke-linecap: round; }
   .arm { fill: color-mix(in oklab, var(--c) 14%, transparent); stroke: var(--c); stroke-width: 2.5; transition: fill 0.3s, stroke 0.3s; }
   .gate { fill: var(--color-stage); stroke: var(--color-chan); stroke-width: 3; transition: fill 0.3s; }
   .gate[data-state="closed"] { fill: color-mix(in oklab, var(--color-chan) 20%, var(--color-stage)); }
   .gate[data-state="nil"] { stroke-dasharray: 4 5; opacity: 0.7; }
-  .shut { stroke: var(--color-chan); stroke-width: 5; stroke-linecap: round; }
+  .shut { stroke: var(--color-chan); stroke-width: 5; stroke-linecap: round; transform-box: fill-box; transform-origin: center; animation: shut 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  @keyframes shut { from { transform: scaleY(0); } }
   .box rect { fill: var(--color-bg); stroke: var(--color-mute); stroke-width: 2.5; transition: fill 0.3s, stroke 0.3s; }
   .box path { fill: none; stroke: var(--color-mute); stroke-width: 2.5; stroke-linecap: round; }
   .box .solid { fill: var(--color-mute); stroke: none; }
+  .box .shackle { transform: translateY(-2px) rotate(26deg); transform-box: fill-box; transform-origin: 100% 100%; transition: transform 0.25s, stroke 0.3s; }
+  .box[data-held] .shackle { transform: none; }
   .box[data-held] rect { fill: var(--c); stroke: var(--c); }
   .box[data-held] path { stroke: var(--color-on); }
   .box[data-held] .solid { fill: var(--color-on); }
@@ -132,14 +148,16 @@
   .joined .arm { stroke: var(--color-chan); fill: color-mix(in oklab, var(--color-chan) 26%, transparent); }
   .joined .gate { fill: color-mix(in oklab, var(--color-chan) 45%, var(--color-stage)); }
 
-  .code-line { transition: background-color 0.25s; }
-  .code-line[data-on] { background: color-mix(in oklab, var(--c) 11%, transparent); }
+  .code-bar { position: absolute; inset: 0 0 auto; height: 1lh; opacity: 0; background: color-mix(in oklab, var(--c) 11%, transparent); transition: transform 0.4s cubic-bezier(0.5, 0, 0.2, 1), opacity 0.25s, background-color 0.25s; }
+  .code-bar[data-on] { opacity: 1; }
+  .code-bar[data-on="acting"] { background: color-mix(in oklab, var(--c) 24%, transparent); }
+  .output-line[data-new] { animation: printed 1.2s ease-out; }
+  @keyframes printed { from { background: color-mix(in oklab, var(--c) 45%, transparent); } }
   /* Quiet and channel text move toward full ink here, so they stay readable on the tint. */
   .code-line[data-on] > * {
     --color-mute: color-mix(in oklab, light-dark(#4f595b, #a0acad) 45%, var(--color-ink));
     --color-chan: color-mix(in oklab, light-dark(#007793, #2bc4ec) 62%, var(--color-ink));
   }
-  .code-line[data-on="acting"] { background: color-mix(in oklab, var(--c) 24%, transparent); }
 
   .trace-range { opacity: 0; cursor: ew-resize; touch-action: pan-y; }
   .trace-range::-webkit-slider-thumb { width: var(--cell); height: var(--h); }
@@ -149,6 +167,7 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
   .pill[data-status="blocked"] .halo { opacity: 0.5; transform: scale(1.1, 1.25); transform-box: fill-box; transform-origin: center; }
+  .pill .ping { opacity: 0; }
 }
 
 /* The landing page's scene. It sits directly on the page, with the timeline across the full width. */

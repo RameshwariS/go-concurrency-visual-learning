@@ -6,6 +6,7 @@ import type { CodeLines } from "@/components/highlight";
 import { useLesson } from "@/components/LessonScope";
 import { scenarios, type ScenarioId } from "@/scenarios";
 import type { Scenario } from "@/scenarios/types";
+import { Caption, CaptionRoom } from "./Caption";
 import { Choices } from "./Choices";
 import { CodePanel } from "./CodePanel";
 import { Rich } from "./Rich";
@@ -70,8 +71,9 @@ export function Player({ id, code, size }: { id: ScenarioId; code: Record<string
           <Stage session={session} snap={snap} speed={speed} tall={size.wide} />
         </div>
 
-        <div className="player-say flex items-center bg-stage px-7 pb-4 [grid-area:say] @max-[900px]:px-[18px]">
-          <p aria-live="polite" className="max-w-[40em] font-display text-[clamp(19px,2.1cqi,24px)] leading-[1.32] font-medium text-pretty"><Rich>{session.says[index]}</Rich></p>
+        <div className="player-say grid grid-cols-[minmax(0,1fr)] items-start bg-stage px-7 pt-1 pb-5 *:[grid-area:1/1] [grid-area:say] @max-[900px]:px-[18px]">
+          <CaptionRoom texts={size.texts} />
+          <div aria-live="polite"><Caption session={session} snap={snap} /></div>
         </div>
 
         <p className="sr-only" aria-live="polite">{asking && question ? question.ask.replaceAll("`", "") : ""}</p>
@@ -104,13 +106,13 @@ export function Player({ id, code, size }: { id: ScenarioId; code: Record<string
           </div>
         )}
 
-        <Trace session={session} rows={size.rows} index={index} last={reach(s)} speed={speed} onSeek={s.seek} onToggle={toggle} />
+        <Trace session={session} rows={size.rows} index={index} last={reach(s)} speed={speed} playing={playing} onSeek={s.seek} onToggle={toggle} />
 
         <Transport name={id} playing={playing} waiting={asking} atStart={index === 0} atEnd={atEnd} speed={speed} onStep={(by) => s.seek(index + by)} onToggle={toggle} onSpeed={s.setSpeed} playRef={playButton} />
 
         <div className="flex flex-col border-r border-line [grid-area:code] @max-[900px]:border-t @max-[900px]:border-r-0">
           <CodePanel lines={code[paramKey(session.params)]} rows={Math.max(...Object.values(code).map((lines) => lines.length))} scrolls={Object.values(code).flat().some((line) => line.reduce((n, [t]) => n + t.replaceAll("\t", "   ").length, 0) > 44)} session={session} snap={snap} />
-          <Output snap={snap} />
+          <Output session={session} snap={snap} />
           {settings > 0 && (
             <div className={`grid gap-3 border-t border-line px-5 pt-3.5 pb-4 text-[14px] @max-[900px]:px-4 ${beside ? "grid-cols-2" : ""}`}>
               {scenario.controls.map((c) => <Choices key={c.id} name={`${id}-${c.id}`} legend={c.legend} options={c.options} value={session.params[c.id]} onChange={(v) => s.setParam(c.id, v)} />)}

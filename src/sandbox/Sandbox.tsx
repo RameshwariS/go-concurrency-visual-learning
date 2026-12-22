@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
+import { Caption, CaptionRoom } from "@/player/Caption";
 import { CodePanel } from "@/player/CodePanel";
 import { heights, type Session } from "@/player/session";
 import { Rich } from "@/player/Rich";
@@ -82,9 +83,10 @@ export function Sandbox() {
             <div className={`transition-opacity ${off ? "opacity-30" : ""}`}><Stage session={session} snap={snap} speed={speed} tall={size.wide} /></div>
           </div>
 
-          <div className="player-say flex items-center bg-stage px-7 pb-4 [grid-area:say] @max-[900px]:px-[18px]">
-            <div aria-live="polite" className="max-w-[40em] font-display text-[clamp(19px,2.1cqi,24px)] leading-[1.32] font-medium text-pretty">
-              {problem ? <><p className="text-[16px] font-semibold text-fault">{problem.line ? `Can’t run this yet, because of line ${problem.line}` : "Can’t show this program"}</p><p className="mt-1"><Rich>{problem.message}</Rich></p></> : <p><Rich>{session.says[index]}</Rich></p>}
+          <div className="player-say grid grid-cols-[minmax(0,1fr)] items-start bg-stage px-7 pt-1 pb-5 *:[grid-area:1/1] [grid-area:say] @max-[900px]:px-[18px]">
+            <CaptionRoom texts={size.texts} />
+            <div aria-live="polite">
+              {problem ? <><p className="flex h-6 items-center text-[16px] font-semibold text-fault">{problem.line ? `Can’t run this yet, because of line ${problem.line}` : "Can’t show this program"}</p><p className="mt-1 max-w-[38em] font-display text-[clamp(19px,1.95cqi,22px)] leading-[1.32] font-medium text-pretty"><Rich>{problem.message}</Rich></p></> : <Caption session={session} snap={snap} />}
             </div>
           </div>
 
@@ -93,7 +95,7 @@ export function Sandbox() {
           </div>
 
           <div className={`[grid-area:trace] ${off ? "opacity-30" : ""}`} inert={off}>
-            <Trace session={session} rows={size.rows} index={index} last={session.run.snapshots.length - 1} speed={speed} onSeek={s.seek} onToggle={() => (playing ? s.pause() : s.play())} />
+            <Trace session={session} rows={size.rows} index={index} last={session.run.snapshots.length - 1} speed={speed} playing={playing} onSeek={s.seek} onToggle={() => (playing ? s.pause() : s.play())} />
           </div>
 
           <Transport name="sandbox" playing={playing} waiting={off} atStart={index === 0} atEnd={atEnd} speed={speed} onStep={(by) => s.seek(index + by)} onToggle={() => (playing ? s.pause() : s.play())} onSpeed={s.setSpeed} />
@@ -103,7 +105,7 @@ export function Sandbox() {
               <Editor text={text} onChange={s.edit} wrong={!!problem?.line} />
             </CodePanel>
             <p id="editor-help" className="border-t border-line px-5 py-2.5 text-[14px] text-mute @max-[900px]:px-4">Yours to change. Press Esc, then Tab, to leave the editor.</p>
-            <Output snap={snap} />
+            <Output session={session} snap={snap} />
           </div>
         </div>
       </div>
@@ -117,7 +119,7 @@ function useSteadySize(session: Session, source: string) {
   const largest = useRef({ source, size: heights([session]) });
   const now = heights([session]);
   const { size } = largest.current.source === source ? largest.current : { size: now };
-  const next = { wide: Math.max(size.wide, now.wide), tight: Math.max(size.tight, now.tight), rows: Math.max(size.rows, now.rows) };
+  const next = { wide: Math.max(size.wide, now.wide), tight: Math.max(size.tight, now.tight), rows: Math.max(size.rows, now.rows), texts: now.texts };
   useEffect(() => { largest.current = { source, size: next }; });
   return next;
 }

@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import type { StoreApi } from "zustand";
 import { dwell } from "./narrate";
 
-interface Playable { playing: boolean; index: number; speed: number; session: { says: string[] }; advance: () => void; pause: () => void }
+interface Playable { playing: boolean; index: number; speed: number; session: { says: string[]; whys?: string[] }; advance: () => void; pause: () => void }
 
 /** Only one player on a page runs at a time. */
 let running: { getState: () => { pause: () => void } } | null = null;
@@ -13,7 +13,7 @@ export function usePlayback<T extends Playable>(store: StoreApi<T>, { playing, i
     if (!playing) return;
     if (running !== store) running?.getState().pause();
     running = store;
-    const timer = setTimeout(() => store.getState().advance(), dwell(session.says, index) / speed);
+    const timer = setTimeout(() => store.getState().advance(), dwell(session, index) / speed);
     return () => clearTimeout(timer);
   }, [playing, index, speed, session, store]);
 }

@@ -1,42 +1,69 @@
-<Simulation id="closing" />
+<Section title="Picture the last tray in a bakery">
+
+You’re behind the counter, putting out rolls as they come from the oven. The baker passes you tray after tray. At some point nothing comes. Is the baker just slow, or finished for the day? You can’t tell. You’d stand there and wait.
+
+Unless the baker calls out: “That was the last one!”
+
+In Go, that call is `close(ch)`. A receiver can’t see whether more values will come. **Closing** the channel tells it that there won’t be any.
+
+</Section>
+
+<Primer
+  channels={["ch"]}
+  code={[
+    ["close(ch)", "Says that nobody will send on `ch` any more."],
+    ["for v := range ch {\n\t// work\n}", "Receives one value after another and runs the code for each. It ends when the channel is closed and empty."],
+    ["v, ok := <-ch", "Receives a value and also tells you if it’s a real one. `ok` is `false` when the channel is closed and empty."],
+  ]}
+  words={[
+    ["zero value", "What a variable holds before anybody sets it: 0 for a number, an empty text for a `string`, and `false` for a `bool`."],
+    ["panic", "A serious error while the program is running. If nothing catches it, the whole program crashes."],
+  ]}
+/>
+
+<Simulation id="closing" look="what `main` does after the second value. It waits again, until the sender closes the channel." />
 
 <Section title="Closing is a message to the receiver">
 
-`close(ch)` says that no more values will come. `for s := range ch` keeps receiving until it hears that, and then the loop ends.
+`for s := range ch` keeps receiving. It has no idea how many values there will be. When the channel is closed, the loop knows that it’s finished, and `main` goes on with the line below it.
 
-Closing doesn’t throw anything away. Set the buffer to 2 and watch the sender close the channel while both values are still in it. `main` gets both of them before the loop ends.
-
-</Section>
-
-<Section title="Receiving from a closed channel">
-
-Once a channel is closed and empty, a receive doesn’t wait any more. It gives you the zero value of the type right away: 0 for a number, an empty string for text. That could be mistaken for a real value, so there’s a second form that tells you which one it is.
+Closing doesn’t throw anything away. Set the buffer size to 2, and you’ll see the sender close the channel while both values are still inside. `main` gets both of them first. Only then does the loop end.
 
 </Section>
 
-<Simulation id="comma-ok" />
+<Section title="What comes out of a closed channel">
+
+Once a channel is closed and empty, receiving from it never waits. You get the zero value right away, which is 0 for a number.
+
+But what if somebody really sent a 0? To tell the difference, ask for a second result. By custom it’s called `ok`.
+
+</Section>
+
+<Simulation id="comma-ok" look="the two receives. Both give you a number, but only one of those numbers was ever sent." />
 
 <Section title="A common mistake: closing at the wrong time">
 
-There are two ways to get this wrong. If nobody closes the channel, the receiver waits for a value that never comes. If the receiver closes it, the sender can run into a closed channel. Try both.
+There are two ways to get this wrong. If nobody closes the channel, the receiver waits for a value that never comes. If the receiver closes it, the sender may still have something to send. Try both under **Version**.
 
 </Section>
 
-<Simulation id="bad-close" />
+<Simulation id="bad-close" look="who closes the channel, and whether anybody still wants to use it at that moment." />
 
 <Section title="The sender closes">
 
-Only the sender knows when the last value has been sent, so the sender should be the one to close. When several goroutines send on the same channel, none of them can know that alone. The worker pool lesson shows what to do then.
+Only the baker knows which tray is the last one. It’s the same here: only the sender knows when it has sent its last value, so the sender should be the one to close.
 
-You don’t have to close every channel. Closing isn’t cleanup, and Go frees unused channels by itself. Close one when a receiver needs to know that there is no more.
+What if there are several senders? Then none of them knows it alone. You’ll see how to handle that in the worker pool lesson.
+
+And you don’t have to close every channel. It isn’t like closing a file. Go cleans up unused channels by itself. Close one only when a receiver needs to know that there’s nothing more.
 
 </Section>
 
 <Section title="What to remember">
 
+- `close(ch)` tells receivers that no more values will come.
 - `range` over a channel ends when the channel is closed and empty.
-- `v, ok := <-ch` gives `ok == false` once there is nothing left.
-- Sending on a closed channel panics, and so does closing it twice.
-- The sender closes, never the receiver.
+- `v, ok := <-ch` sets `ok` to `false` when there’s nothing left.
+- Sending on a closed channel panics, and so does closing it twice. Let the sender close it, once.
 
 </Section>

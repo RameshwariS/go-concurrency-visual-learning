@@ -2,7 +2,7 @@ import type { Telling } from "@/scenarios/types";
 import { endingKey, endings, findRace, go, GoError, run as simulate, type GoProgram, type Outcome, type Run } from "@/sim";
 import { layout } from "@/player/layout";
 import { narrate } from "@/player/narrate";
-import { stuck, usesTime, withoutMeets, type Session } from "@/player/session";
+import { stuck, usesTime, withoutMeets, type Session, whysOf } from "@/player/session";
 import { compile } from "@/sim/compile";
 import { picksOf } from "./link";
 
@@ -54,7 +54,7 @@ export function open(program: GoProgram, picks: number[] = []): Session | Proble
     // A new number for every program and order, so the stage starts from fresh positions.
     params: { version: String(++version) }, runKey: "", runs: [], program,
     source: { code: program.source, lines: program.source.split("\n"), at: program.at! },
-    run, scene: layout(program, full), says, gate: -1, ...stuck(program, run), timed: usesTime(run),
+    run, scene: layout(program, full), says, whys: whysOf(run), gate: -1, ...stuck(program, run), timed: usesTime(run),
   };
 }
 

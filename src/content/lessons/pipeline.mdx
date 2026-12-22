@@ -1,40 +1,64 @@
-<Simulation id="pipeline" />
+<Section title="Picture a sandwich counter">
+
+One person cuts the bread, the next adds the filling, and the last one wraps it up. Each of them does a single thing and passes it on.
+
+The good part is that they all work at the same time. While your sandwich is being wrapped, the next one is already getting its filling. Nobody has to wait until your order is completely finished.
+
+In Go, each of those people is a goroutine, and the counter between them is a channel. The whole row is called a **pipeline**.
+
+</Section>
+
+<Primer
+  channels={["nums", "squares"]}
+  code={[
+    ["for n := range nums {\n\tsquares <- n * n\n}", "One stage. It receives numbers from `nums`, multiplies each one by itself, and sends the result on to `squares`."],
+    ["close(squares)", "After the loop: tells the next stage that nothing more is coming."],
+  ]}
+  words={[
+    ["stage", "One step of a pipeline. It receives from the stage before it and sends to the one after it."],
+    ["square", "A number multiplied by itself. The square of 3 is 9."],
+  ]}
+/>
+
+<Simulation id="pipeline" look="how several numbers are on their way at once, each at a different stage." />
 
 <Section title="Each stage does one thing">
 
-A pipeline is a row of goroutines with channels between them. Each one receives from the stage before it, does its part, and sends the result on. `gen` doesn’t know what happens to its numbers, and `square` doesn’t know where they come from.
+`gen` makes the numbers, `square` multiplies them, and `main` prints them. `gen` doesn’t know what happens to its numbers later, and `square` doesn’t know where they come from. Each stage only knows its own two channels.
 
-The stages work at the same time. While `main` prints one result, `square` can already have the next one ready.
+That makes the parts easy to understand on their own, and easy to swap for something else.
 
 </Section>
 
 <Section title="The slowest stage sets the pace">
 
-Without a buffer, no stage can get more than one value ahead. If `main` is slow, `square` waits, and then `gen` waits as well. That’s useful, because the work never piles up in memory.
+If wrapping takes the longest, sandwiches pile up in front of the last person, and soon the others have to wait. A pipeline is only as fast as its slowest stage.
 
-With a buffer of 2, the first stages run ahead until the slots are full. The hatched parts of the timeline move around, but every value still goes through all three stages.
+Without a buffer, no stage can get more than one value ahead. That’s often a good thing, because the work can’t pile up in memory. Set the **buffer** to 2, and the first stages can run ahead a little. Look at the striped parts of the timeline to see how the waiting changes.
 
 </Section>
 
 <Section title="A common mistake: the news stops halfway">
 
-When the first stage is done, it closes its channel. That ends the loop in the second stage. Is it enough?
+When `gen` is finished, it closes its channel, and the loop in `square` ends. Does `main` find out about that too?
 
 </Section>
 
-<Simulation id="broken-pipe" />
+<Simulation id="broken-pipe" look="the second channel, `squares`, after `square` has returned. Did anybody close it?" />
 
 <Section title="Every stage closes its own channel">
 
-Closing doesn’t travel down the line by itself. Each stage has to pass it on: when your input ends, close your output. Many people write `defer close(out)` as the first line of a stage, so that it happens however the function ends.
+Closing one channel doesn’t close the next one. Each stage has to pass the news on: when your input ends, close your output.
+
+Many people write `defer close(out)` as the first line of a stage, where `out` is the channel it sends on. Then it’s closed at the end, no matter how the function returns.
 
 </Section>
 
 <Section title="What to remember">
 
-- Give each stage one input channel, one output channel and one job.
-- Stages run side by side, and the slowest one decides the speed.
-- The stage that sends on a channel closes it.
-- If the last stage stops early, the ones before it get stuck. Give them a way to stop, such as a context.
+- Each stage has one channel coming in, one going out, and one job.
+- All stages work at the same time, and the slowest one sets the pace.
+- When a stage is finished, it closes the channel it sends on.
+- If the last stage stops early, the ones before it get stuck. Give them a way to stop. That’s what a context is for.
 
 </Section>

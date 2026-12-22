@@ -5,6 +5,7 @@ import type { Scenario } from "./types";
 export const cancel: Scenario = {
   id: "cancel",
   title: "Telling a goroutine to stop",
+  explains: ["ctx", "cancel"],
   controls: [],
   plan: first("gen"),
   build: () => go(`
@@ -56,6 +57,7 @@ func main() {
 export const deadline: Scenario = {
   id: "deadline",
   title: "One deadline for everyone",
+  explains: ["ctx", "tick"],
   controls: [{ id: "limit", legend: "Time limit", options: [{ value: "50", label: "50 ms" }, { value: "100", label: "100 ms" }] }],
   plan: first("main", "w1", "w2"),
   build: ({ limit }) => go(`
@@ -107,6 +109,7 @@ func main() {
 export const deaf: Scenario = {
   id: "deaf",
   title: "Not listening",
+  explains: ["send"],
   controls: [{ id: "version", legend: "Version", options: [{ value: "broken", label: "Broken" }, { value: "fixed", label: "Fixed" }] }],
   // `gen` has to be waiting at its next send before `main` cancels.
   plan: first("gen"),

@@ -1,6 +1,8 @@
 import type { Ref } from "react";
 import type { Snapshot } from "@/sim";
 import { Choices } from "./Choices";
+import type { Session } from "./session";
+import { hue, SHAPES } from "./shapes";
 
 /** Step back, play, step forward and speed. */
 export function Transport({ name, playing, waiting, atStart, atEnd, speed, onStep, onToggle, onSpeed, playRef }: {
@@ -37,14 +39,20 @@ function IconButton({ label, path, ...rest }: { label: string; path: string } & 
   );
 }
 
-/** What the program has printed so far, and how it failed if it did. */
-export function Output({ snap }: { snap: Snapshot }) {
+/** What the program has printed so far and who printed it, and how it failed if it did. */
+export function Output({ session, snap }: { session: Session; snap: Snapshot }) {
+  const prints = session.run.snapshots.slice(0, snap.index + 1).flatMap(({ event: e }) => (e.type === "print" ? [session.scene.lanes.find((l) => l.goroutine === snap.goroutines[e.g].name)!.color] : []));
   const failed = snap.outcome && "message" in snap.outcome ? snap.outcome : null;
   return (
     <div className="player-output mt-auto overflow-y-auto border-t border-line px-5 @max-[900px]:px-4" tabIndex={0} role="region" aria-label="Output">
       <p className="text-[14px] text-mute">Output</p>
       <samp className="block text-[14px] leading-[1.5] font-medium [overflow-wrap:anywhere]">
-        {snap.output.map((line, i) => <span key={i} className="block">{line}</span>)}
+        {snap.output.map((line, i) => (
+          <span key={i} className="output-line flex items-baseline gap-2.5" style={hue(prints[i])} data-new={(snap.event.type === "print" && i === snap.output.length - 1) || undefined}>
+            <svg viewBox="-7 -7 14 14" className="size-2.5 flex-none" aria-hidden="true"><path d={SHAPES[prints[i]]} fill="var(--c)" /></svg>
+            <span className="min-w-0">{line || " "}</span>
+          </span>
+        ))}
         {failed && <span className="block text-fault">{failed.message}<br />{failed.trace}</span>}
         {!snap.output.length && !failed && <span className="text-mute">{snap.outcome ? "nothing" : "nothing yet"}</span>}
       </samp>

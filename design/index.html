@@ -197,7 +197,6 @@ svg .m{font-family:var(--mono);font-variant-ligatures:none}svg .mid{text-anchor:
     <li><h3>Goroutines move, channels stay still</h3><p>Position along a lane shows how far a goroutine has got. Waiting looks like being stopped at a gate.</p></li>
     <li><h3>Cyan belongs to channels and playback</h3><p>No goroutine is ever cyan, so a cyan shape always means a channel or a control.</p></li>
     <li><h3>The trace is covered until you predict</h3><p>This is firmer than an optional quiz. Skipping takes one click.</p></li>
-    <li><h3>“Rendezvous” is a working title</h3><p>It is the word for two goroutines meeting at an unbuffered channel. Swap in your own name if you have one.</p></li>
   </ul>
 </section>
 
@@ -252,7 +251,7 @@ function run(buf,first){
 function mount(id,o){
   const el=document.getElementById(id);let buf=o.buf||0,first=o.first||'main',i=o.i,answered=!!o.answered,playing=false,timer,speed=1,R=run(buf,first),W=0,H=0;
   const seg=(n,l,opts,v)=>`<fieldset><legend>${l}</legend><div class="seg">${opts.map(([x,t])=>`<label><input type="radio" id="${id}-${n}-${x}" name="${id}-${n}" value="${x}" ${x==v?'checked':''}><span>${t}</span></label>`).join('')}</div></fieldset>`;
-  el.innerHTML=`<div class="grid"><div class="bar"><b>Rendezvous</b><span class="n3">Unbuffered channels</span><div class="ticks" aria-hidden="true">${Array.from({length:12},(_,k)=>`<i class="${k<2?'d':k==2?'n':''}"></i>`).join('')}</div><span class="n2">Lesson 3 of 12</span><span class="sim">Simulated, not a real Go run</span></div>
+  el.innerHTML=`<div class="grid"><div class="bar"><b>Go Lanes</b><span class="n3">Unbuffered channels</span><div class="ticks" aria-hidden="true">${Array.from({length:12},(_,k)=>`<i class="${k<2?'d':k==2?'n':''}"></i>`).join('')}</div><span class="n2">Lesson 3 of 12</span><span class="sim">Simulated, not a real Go run</span></div>
   <div class="stage"><svg aria-hidden="true"></svg></div><div class="narr"><p aria-live="polite"></p></div><div class="ask" hidden></div>
   <div class="trace"><svg aria-hidden="true"></svg><input type="range" id="${id}-seek" min="0" step="1" aria-label="Step"></div>
   <div class="ctl"><button class="prev" aria-label="Step back"><svg viewBox="0 0 20 20"><path d="M3 3h3v14H3zM17 3v14L7 10z"/></svg></button><button class="play"></button><button class="next" aria-label="Step forward"><svg viewBox="0 0 20 20"><path d="M14 3h3v14h-3zM3 3v14l10-7z"/></svg></button><div class="seg" role="group" aria-label="Speed">${[[.5,'½×'],[1,'1×'],[2,'2×']].map(([x,t])=>`<label><input type="radio" id="${id}-sp-${x*2}" name="${id}-sp" value="${x}" ${x==1?'checked':''} aria-label="${x} times speed"><span>${t}</span></label>`).join('')}</div></div>

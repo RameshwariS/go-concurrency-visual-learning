@@ -5,6 +5,7 @@ import type { Scenario } from "./types";
 export const hello: Scenario = {
   id: "hello",
   title: "Starting a goroutine",
+  explains: ["start", "spawn", "exit"],
   controls: [],
   runs: {
     legend: "Valid runs",
@@ -33,10 +34,10 @@ func main() {
   }),
   say: ({ event: e, snap }) => {
     switch (e.type) {
-      case "spawn": return "`go` starts a new goroutine and moves straight on. It doesn’t wait for the new one to run, or even to start.";
+      case "spawn": return "`main` starts a second goroutine and goes straight on to its next line. The new one hasn’t run yet.";
       case "print": return e.g ? "The new goroutine gets its turn and prints." : snap.goroutines[1].status === "done" ? "`main` prints its own line." : "`main` keeps going and prints its own line. The other goroutine hasn’t run yet.";
       case "end": return "The new goroutine reaches the end of its function, so it’s finished.";
-      case "exit": return e.stopped.length ? "`main` returns, and that ends the whole program. The other goroutine never got to print." : "`main` returns, and the program ends.";
+      case "exit": return e.stopped.length ? "`main` has reached its last line. The other goroutine is stopped before it could print." : "`main` returns, and the program ends.";
     }
   },
 };
@@ -44,6 +45,7 @@ func main() {
 export const order: Scenario = {
   id: "order",
   title: "Three at once",
+  explains: ["tick"],
   controls: [],
   runs: {
     legend: "Some valid runs",
@@ -86,6 +88,7 @@ func main() {
 export const sleepy: Scenario = {
   id: "sleepy",
   title: "Guessing how long to wait",
+  explains: ["sleep", "tick", "wait.wg"],
   controls: [{ id: "version", legend: "Version", options: [{ value: "broken", label: "Sleep" }, { value: "fixed", label: "WaitGroup" }] }],
   plan: first("main"),
   build: ({ version }) => go(version === "broken" ? `

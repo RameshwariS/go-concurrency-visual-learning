@@ -1,40 +1,71 @@
-<Simulation id="cancel" />
+<Section title="Picture calling off a search">
+
+A few people are out in the hills looking for a lost dog. Then the dog comes home by itself. You can’t reach into the hills and pull everyone back. But you can send a message over the radio: “Found him, you can stop.” Everybody who’s listening hears it at the same time and heads home.
+
+Go works the same way. You can’t stop a goroutine from the outside. You can only tell it that its work isn’t needed any more, and it has to stop by itself.
+
+A **context** is that radio. `cancel()` sends the message, and `ctx.Done()` is how a goroutine listens.
+
+</Section>
+
+<Primer
+  channels={["ctx.Done()", "nums"]}
+  code={[
+    ["ctx, cancel := context.WithCancel(context.Background())", "Makes a context, `ctx`, and a function, `cancel`, that cancels it. `context.Background()` is the empty context that you start from."],
+    ["cancel()", "Sends the message. Calling it more than once does no harm."],
+    ["<-ctx.Done()", "Waits for the message. `ctx.Done()` is a channel, and `cancel` closes it."],
+    ["ctx.Err()", "Checks without waiting. It’s `nil`, which means “no error”, until the context is canceled."],
+    ["context.WithTimeout(context.Background(), 50*time.Millisecond)", "Makes a context that cancels itself after 50 ms."],
+  ]}
+  words={[
+    ["context", "A value that you hand to goroutines, so that you can tell all of them to stop."],
+    ["to cancel", "To say that the work isn’t needed any more. It’s a request, not a force."],
+    ["deadline", "The moment when a context cancels itself."],
+  ]}
+/>
+
+<Simulation id="cancel" look="the second channel, `ctx.Done()`. Nothing is ever sent on it. What does `gen` notice when `main` calls `cancel()`?" />
 
 <Section title="Cancel is a request">
 
-You can’t stop a goroutine from the outside. What you can do is tell it that you don’t need it any more. A context carries that message. `cancel()` closes the channel you get from `ctx.Done()`, and every goroutine that listens to it finds out at once.
+`gen` would go on making numbers forever. It uses `select` to wait for two things at once: somebody who wants the next number, or the message to stop.
 
-What happens next is up to the goroutine. Here `gen` has the channel as a case in its `select`, so it notices, prints a line and returns.
+`cancel()` closes the channel `ctx.Done()`. You know from the lesson about closing that a closed channel never makes a receiver wait. So that case is ready at once, and `gen` prints a line and returns.
 
-</Section>
-
-<Section title="One time limit for everything">
-
-A context can also cancel itself. `context.WithTimeout` does that when the time is up. Pass the same context to all of the goroutines that work on one request, and they share one limit.
+And because closing reaches every receiver, one call to `cancel()` can stop a hundred goroutines.
 
 </Section>
 
-<Simulation id="deadline" />
+<Section title="One time limit for everyone">
+
+“If you haven’t found him by six, come home.” A context can also cancel itself when the time is up. Hand the same context to all the goroutines that work on one request, and they share one limit.
+
+</Section>
+
+<Simulation id="deadline" look="both workers listening to the same channel. One of them is finished before the time is up. What does the other one do?" />
 
 <Section title="A common mistake: checking, but not while waiting">
 
-This goroutine does look at the context, once in every round of its loop. It still doesn’t stop.
+This goroutine does look at the context. It checks once in every round of its loop. It still never stops.
 
 </Section>
 
-<Simulation id="deaf" />
+<Simulation id="deaf" look="where `gen` is at the moment when `main` cancels. Can it get to its next check?" />
 
 <Section title="Listen wherever you wait">
 
-`gen` spends almost all of its time waiting to send, and while it waits there it can’t check anything. Any place where a goroutine can wait for a channel needs `ctx.Done()` next to it, in a `select`. Checking `ctx.Err()` is fine for loops that only calculate and never wait.
+`gen` only turns on its radio between two numbers. But it spends nearly all of its time waiting for somebody to take the next one, and there it can’t hear a thing.
+
+So wherever a goroutine waits for a channel, put `ctx.Done()` next to it in a `select`. Checking `ctx.Err()` once per round is fine only for loops that calculate and never wait.
 
 </Section>
 
 <Section title="What to remember">
 
-- `cancel()` closes a channel. The goroutine has to listen and return by itself.
-- Always call `cancel`, usually with `defer`, even if a timeout would do it for you.
-- Put `case <-ctx.Done()` next to every send or receive that could wait.
-- Pass the context as the first argument, and hand the same one down to everything you call.
+- You can’t stop a goroutine from outside. It has to listen, and return by itself.
+- `cancel()` closes the channel `ctx.Done()`, and everybody who waits on it finds out.
+- Always call `cancel`, usually with `defer`, even if there’s a time limit.
+- Put `case <-ctx.Done()` next to every send or receive that might have to wait.
+- By custom, the context is the first argument of a function, and you pass the same one along to everything you call.
 
 </Section>

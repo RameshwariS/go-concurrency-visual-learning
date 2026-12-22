@@ -1,46 +1,76 @@
-<Simulation id="lost" />
+<Section title="Picture two people and one whiteboard">
 
-<Section title="One line, three steps">
+A number is written on a whiteboard, and two people each have to add 1 to it. Both look at the board and see 0. Both work out 0 + 1 in their heads. The first one wipes the board and writes 1. Then the second one wipes the board and writes 1.
 
-`count++` is a single line, but it reads the value, adds 1 and writes the result back. If another goroutine reads in between, both start from the same number, and one of the two updates disappears.
+Two people added 1, and the board says 1. Nobody made a mistake in the maths. They just didn’t know about each other.
 
-On the timeline, the open dots are reads and the solid ones are writes. In the run that loses an update, both reads come before both writes. In the lucky run each goroutine finishes before the next one starts.
+That’s a **race condition**, and it’s one of the hardest bugs to find, because it doesn’t happen every time. The cure is simple: only one person may be at the board at a time. In Go, that’s the job of a **Mutex**.
 
 </Section>
 
-<Section title="A race is a bug even when the result is right">
+<Primer
+  code={[
+    ["count++", "Adds 1 to `count`. It’s one line, but the computer does three things: read the number, add 1, write the result."],
+    ["var mu sync.Mutex", "Creates a lock. It starts out open."],
+    ["mu.Lock()", "Takes the lock. If another goroutine has it, this line waits until it’s free."],
+    ["mu.Unlock()", "Gives the lock back, so that somebody else can take it."],
+  ]}
+  words={[
+    ["shared variable", "A variable that more than one goroutine uses."],
+    ["data race", "Two goroutines use the same variable at the same time, and at least one of them changes it."],
+    ["Mutex", "A lock that only one goroutine can hold. The name is short for “mutual exclusion”."],
+  ]}
+/>
 
-The lucky run prints 2, but the program still has a data race: two goroutines use the same variable, at least one of them writes, and nothing decides who goes first. Go makes few promises about a program like that. Run your tests with `go test -race`, and Go will report races that happen while they run.
+<Simulation id="lost" look="the number that each goroutine is holding when it writes. Where did it get that number from, and is it still up to date?" />
+
+<Section title="One line, three steps">
+
+Between reading and writing, there’s a small gap. If the other goroutine reads during that gap, both start from the same number, and one of the two updates disappears.
+
+You can see it on the timeline. Open dots are reads, and filled dots are writes. In the run that loses an update, both reads come before both writes. Now choose **Lucky**: the first goroutine is completely finished before the second one reads, and the result is 2.
+
+</Section>
+
+<Section title="A lucky result is still a bug">
+
+The lucky run prints the right number, but it’s the same program. Nothing in it makes sure that this happens. It may be right a thousand times on your computer, and wrong on a busy server.
+
+Go can help you find these bugs. Run your tests with `go test -race`, and it tells you about every race that happens while they run.
 
 </Section>
 
 <Section title="A Mutex lets one goroutine in at a time">
 
-`mu.Lock()` waits until the lock is free and then takes it. `mu.Unlock()` gives it back. Everything in between belongs to one goroutine at a time, so nobody can read a value that is halfway through an update.
+Think of a small room with one key. Whoever has the key is inside, and everybody else waits at the door. `mu.Lock()` takes the key, and `mu.Unlock()` hangs it back up.
+
+Everything between those two lines belongs to one goroutine at a time.
 
 </Section>
 
-<Simulation id="locked" />
+<Simulation id="locked" look="the color of the lock, which shows who holds it. What does the other goroutine do in the meantime, and has it read `count` yet?" />
 
 <Section title="A common mistake: locking only the write">
 
-It’s tempting to keep the locked part as small as possible. In this version every write is protected, and the race is still there.
+Waiting costs time, so it’s tempting to lock as little as possible. In this version every write is protected. Is that enough?
 
 </Section>
 
-<Simulation id="half-lock" />
+<Simulation id="half-lock" look="when each goroutine reads `count`: before it has the lock, or after?" />
 
 <Section title="Lock the whole update">
 
-A lock protects a decision, not a line. The new value depends on the old one, so the read and the write have to happen under the same lock. The rule also covers code that only reads. If anyone writes to a variable while others use it, every use needs the lock.
+Both goroutines read 0 before either of them had the lock. After that they took turns nicely, but each of them wrote a number that was based on an old one.
+
+The new value depends on the value you read. So the read and the write belong together, under the same lock. That’s true for code that only reads as well: if anybody changes a variable while others use it, every use needs the lock.
 
 </Section>
 
 <Section title="What to remember">
 
 - `count++` is a read and a write, and another goroutine can get in between.
-- The same lock has to cover every read and every write of the shared value.
-- Use `defer mu.Unlock()` when a function can return early.
-- Run your tests with `-race`. It only finds races in code that actually runs.
+- Every read and every write of a shared variable needs the same lock.
+- Use `defer mu.Unlock()` if a function can return early, so that the lock is always given back.
+- Run your tests with `-race`. It finds races only in code that really runs.
 
 </Section>

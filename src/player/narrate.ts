@@ -57,5 +57,7 @@ export function waitingFor(w: Wait, cap = 0): string {
   }
 }
 
+const length = (s: string) => (s ? s.split(/\s+/).length : 0);
 /** How long a step stays up at normal speed. A sentence that came up before needs less time. */
-export const dwell = (says: string[], i: number) => (says.indexOf(says[i]) < i ? 1000 : Math.min(2700, 750 + says[i].split(/\s+/).length * 105));
+export const dwell = ({ says, whys }: { says: string[]; whys?: string[] }, i: number) =>
+  (says.indexOf(says[i]) < i ? 1000 : Math.min(2700, 750 + length(says[i]) * 105)) + Math.min(1500, length(whys?.[i] ?? "") * 80);

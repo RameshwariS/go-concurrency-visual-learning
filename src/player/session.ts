@@ -2,6 +2,7 @@ import type { Params, Question, Scenario, Scene } from "@/scenarios/types";
 import { explore, findCycle, run as simulate, sourceOf, waitGraph, type Program, type Run, type Source, type WaitEdge } from "@/sim";
 import { geometry, layout } from "./layout";
 import { narrate } from "./narrate";
+import { ruleOf, rules, type Rule } from "./rules";
 
 /** Everything a player needs to show one program under one ordering. */
 export interface Session {
@@ -13,6 +14,8 @@ export interface Session {
   run: Run;
   scene: Scene;
   says: string[];
+  /** The rule behind each step, or an empty string. */
+  whys: string[];
   question?: Question;
   /** Index of the last step shown before the question is answered. */
   gate: number;
@@ -36,12 +39,33 @@ export const paramKey = (p: Params) => Object.entries(p).map(([k, v]) => `${k}=$
 export const usesTime = (run: Run) => run.snapshots.some((x) => x.now > 0 || x.timers.length > 0);
 
 /** Two stage heights and the number of timeline rows. */
-export interface Size { wide: number; tight: number; rows: number }
+export interface Size { wide: number; tight: number; rows: number; /** The longest captions, on a wide and on a narrow screen. */ texts: { say: string; why: string }[] }
 
 /** Sizes that fit every setting and run, so switching never moves the page. */
 export function heights(sessions: Session[]): Size {
   const size = (tight: boolean) => Math.max(...sessions.map((x) => geometry(x.scene, Object.fromEntries(Object.values(x.run.snapshots.at(-1)!.channels).map((c) => [c.name, c.cap])), tight).height));
-  return { wide: size(false), tight: size(true), rows: Math.max(2, ...sessions.map((x) => x.scene.lanes.length)) };
+  return { wide: size(false), tight: size(true), rows: Math.max(2, ...sessions.map((x) => x.scene.lanes.length)), texts: longest(sessions) };
+}
+
+/** Counts lines at two widths. Two candidates for each make up for words that wrap early. */
+function longest(sessions: Session[]) {
+  const all = [...new Map(sessions.flatMap((x) => x.says.map((say, i) => [say + x.whys[i], { say, why: x.whys[i] }] as const))).values()];
+  const tall = (say: number, why: number) => (t: { say: string; why: string }) => Math.ceil(t.say.length / say) * 28 + (t.why ? Math.ceil(t.why.length / why) * 23 + 8 : 0);
+  const top = (by: (t: { say: string; why: string }) => number) => [...all].sort((a, b) => by(b) - by(a) || b.say.length - a.say.length).slice(0, 2);
+  return [...new Set([...top(tall(66, 88)), ...top(tall(34, 40))])];
+}
+
+/** The rule behind each step, the first time it comes up. */
+export function whysOf(run: Run, only?: Rule[]) {
+  const told = new Set<Rule>();
+  return run.snapshots.map((snap, i) => {
+    const e = snap.event;
+    const counts = e.type === "spawn" && Object.values(snap.waitGroups).some((w) => w.count > (run.snapshots[i - 1].waitGroups[w.name]?.count ?? 0));
+    const rule = counts ? "spawn.wg" : ruleOf(e, e.type === "block" ? snap.channels[e.wait.on[0]]?.cap : 0);
+    if (!rule || told.has(rule) || (only && !only.includes(rule))) return "";
+    told.add(rule);
+    return rules[rule];
+  });
 }
 
 /** Folds "both sides are there" into "the value crosses", which halves the steps of every handoff. */
@@ -93,7 +117,7 @@ export function loadSession(s: Scenario, params: Params, wanted?: string): Sessi
 
   const session: Session = {
     params, runKey, runs, program, source: sourceOf(program), run,
-    scene: s.scene?.(params) ?? { ...layout(program, run), ...s.notes?.(params) }, says, question, gate, ...stuck(program, run), timed: usesTime(run),
+    scene: s.scene?.(params) ?? { ...layout(program, run), ...s.notes?.(params) }, says, whys: whysOf(run, s.explains ?? []), question, gate, ...stuck(program, run), timed: usesTime(run),
   };
   cache.set(id, session);
   return session;
