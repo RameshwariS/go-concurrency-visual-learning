@@ -1,0 +1,237 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useStore } from "zustand";
+import { CodePanel } from "@/player/CodePanel";
+import { heights, type Session } from "@/player/session";
+import { Rich } from "@/player/Rich";
+import { hue, SHAPES } from "@/player/shapes";
+import { Stage } from "@/player/Stage";
+import { Trace } from "@/player/Trace";
+import { Output, Transport } from "@/player/Transport";
+import { usePlayback } from "@/player/usePlayback";
+import { color } from "./color";
+import { Editor } from "./Editor";
+import { examples } from "./examples";
+import { fromHash, picksOf, toHash } from "./link";
+import { nextUp, survey, wayOf, type NextUp, type Survey, type Way } from "./open";
+import { createBench, remembered } from "./store";
+
+export function Sandbox() {
+  const [store] = useState(createBench);
+  const s = useStore(store);
+  const { text, program, session, problem, index, playing, speed } = s;
+  const snap = session.run.snapshots[index];
+  const atEnd = index === session.run.snapshots.length - 1;
+  const typing = !problem && text !== program.source;
+  usePlayback(store, s);
+
+  // A shared link wins over the text from the last visit.
+  useEffect(() => {
+    const arrive = () => {
+      const shared = fromHash(location.hash);
+      if (shared) {
+        store.getState().load(shared, true);
+        history.replaceState(null, "", location.pathname);
+      }
+      return !!shared;
+    };
+    if (!arrive()) { const old = remembered(); if (old) store.getState().load({ code: old, picks: [] }); }
+    const listen = () => { arrive(); };
+    window.addEventListener("hashchange", listen);
+    return () => window.removeEventListener("hashchange", listen);
+  }, [store]);
+
+  useEffect(() => {
+    const timer = setTimeout(s.check, 350);
+    return () => clearTimeout(timer);
+  }, [text, s.check]);
+
+  const lines = useMemo(() => color(text, program.channelNames), [text, program]);
+  const size = useSteadySize(session, program.source);
+  const next = nextUp(session, index);
+  const off = !!problem;
+  const example = examples.findIndex((e) => e.code === text);
+
+  return (
+    <>
+      <div className="player overflow-clip rounded-[14px] border border-line bg-bg" role="group" aria-label="Sandbox"
+        onKeyDown={(e) => {
+          if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); s.check(); store.getState().play(); return; }
+          if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement || e.metaKey || e.ctrlKey || e.altKey) return;
+          if (e.key === "ArrowRight") s.seek(index + 1);
+          else if (e.key === "ArrowLeft") s.seek(index - 1);
+          else return;
+          e.preventDefault();
+        }}
+      >
+        <div className="player-grid sandbox-grid">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line px-5 py-2.5 text-[15px] [grid-area:bar] @max-[900px]:px-4">
+            <label className="flex items-center gap-2.5">
+              <span className="text-mute @max-[560px]:sr-only">Example</span>
+              <select value={example} onChange={(e) => s.load({ code: examples[Number(e.target.value)].code, picks: [] }, true)} className="h-11 rounded-[9px] border border-line bg-bg px-3 font-semibold">
+                {example < 0 && <option value={-1}>Your program</option>}
+                {examples.map((e, i) => <option key={e.name} value={i}>{e.name}</option>)}
+              </select>
+            </label>
+            {s.replaced !== null && <button type="button" onClick={s.undo} className="min-h-11 font-medium underline underline-offset-4 hover:text-chan">Bring back my code</button>}
+            <ShareButton code={text} picks={off || typing ? [] : picksOf(session.run)} />
+          </div>
+
+          <div className="player-stage bg-stage transition-opacity [grid-area:stage]" data-tall style={{ "--wide": `${size.wide}px`, "--tight": `${size.tight}px` } as React.CSSProperties}>
+            <div className={`transition-opacity ${off ? "opacity-30" : ""}`}><Stage session={session} snap={snap} speed={speed} tall={size.wide} /></div>
+          </div>
+
+          <div className="player-say flex items-center bg-stage px-7 pb-4 [grid-area:say] @max-[900px]:px-[18px]">
+            <div aria-live="polite" className="max-w-[40em] font-display text-[clamp(19px,2.1cqi,24px)] leading-[1.32] font-medium text-pretty">
+              {problem ? <><p className="text-[16px] font-semibold text-fault">{problem.line ? `Can’t run this yet, because of line ${problem.line}` : "Can’t show this program"}</p><p className="mt-1"><Rich>{problem.message}</Rich></p></> : <p><Rich>{session.says[index]}</Rich></p>}
+            </div>
+          </div>
+
+          <div className={`flex min-h-[112px] @max-[560px]:min-h-[136px] @max-[345px]:min-h-[178px] flex-col justify-center border-t border-line bg-stage px-7 py-3 [grid-area:next] @max-[900px]:px-[18px] ${off ? "*:opacity-30" : ""}`} inert={off}>
+            <Next next={next} session={session} index={index} atEnd={atEnd} onChoose={s.choose} onSeek={s.seek} />
+          </div>
+
+          <div className={`[grid-area:trace] ${off ? "opacity-30" : ""}`} inert={off}>
+            <Trace session={session} rows={size.rows} index={index} last={session.run.snapshots.length - 1} speed={speed} onSeek={s.seek} onToggle={() => (playing ? s.pause() : s.play())} />
+          </div>
+
+          <Transport name="sandbox" playing={playing} waiting={off} atStart={index === 0} atEnd={atEnd} speed={speed} onStep={(by) => s.seek(index + by)} onToggle={() => (playing ? s.pause() : s.play())} onSpeed={s.setSpeed} />
+
+          <div className="flex flex-col border-r border-line [grid-area:code] @max-[900px]:border-t @max-[900px]:border-r-0">
+            <CodePanel lines={lines} rows={Math.max(lines.length, 14)} session={session} snap={off || typing ? null : snap} wrong={problem?.line}>
+              <Editor text={text} onChange={s.edit} wrong={!!problem?.line} />
+            </CodePanel>
+            <p id="editor-help" className="border-t border-line px-5 py-2.5 text-[14px] text-mute @max-[900px]:px-4">Yours to change. Press Esc, then Tab, to leave the editor.</p>
+            <Output snap={snap} />
+          </div>
+        </div>
+      </div>
+      <Ways session={session} off={off || typing} onFollow={s.follow} />
+    </>
+  );
+}
+
+/** The scene may grow while you try other orders of one program, but it never shrinks back and forth. */
+function useSteadySize(session: Session, source: string) {
+  const largest = useRef({ source, size: heights([session]) });
+  const now = heights([session]);
+  const { size } = largest.current.source === source ? largest.current : { size: now };
+  const next = { wide: Math.max(size.wide, now.wide), tight: Math.max(size.tight, now.tight), rows: Math.max(size.rows, now.rows) };
+  useEffect(() => { largest.current = { source, size: next }; });
+  return next;
+}
+
+function Mark({ of }: { of: number }) {
+  return <svg viewBox="-7 -7 14 14" className="size-3 flex-none" aria-hidden="true"><path d={SHAPES[of]} fill="var(--c)" /></svg>;
+}
+
+/** The learner takes the place of Go's scheduler here. */
+function Next({ next, session, index, atEnd, onChoose, onSeek }: { next: NextUp[]; session: Session; index: number; atEnd: boolean; onChoose: (at: number, value: number) => void; onSeek: (index: number) => void }) {
+  if (!next.length) {
+    const kind = session.run.outcome.kind;
+    /** The step where the last free choice was made, so an ending can be traced back to it. */
+    const last = session.run.choices.findLast((c) => c.step <= index);
+    const text = !atEnd ? "There is only one thing that can happen next."
+      : !last ? "That’s all. There was no choice to make in this program."
+      : kind === "exit" || kind === "running" ? "That’s one way it can go. Would another choice change it?" : "This is where it ends. Would another choice have saved it?";
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+        <p className="text-mute">{text}</p>
+        {atEnd && last && <button type="button" onClick={() => onSeek(last.step - 1)} className="min-h-11 rounded-[9px] border border-line bg-bg px-4 text-[15px] font-semibold hover:border-chan">Back to the last choice</button>}
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2.5">
+      {next.map(({ kind, options, at }) => (
+        <div key={at} role="group" aria-label={kind === "goroutine" ? "Who runs next" : "Which case is taken"}>
+          <p className="mb-2 text-[15px]"><b className="font-semibold">{kind === "goroutine" ? "Who runs next?" : "Which case does select take?"}</b> <span className="text-mute">Go allows any of these.</span></p>
+          <div className="flex flex-wrap gap-2">
+            {options.map((o) => (
+              <button key={o.value} type="button" onClick={() => onChoose(at, o.value)} style={hue(o.color)} className="flex min-h-11 items-center gap-2 rounded-full border-2 border-(--c) bg-bg px-4 text-[15px] font-semibold hover:bg-[color-mix(in_oklab,var(--c)_18%,var(--color-bg))]">
+                <Mark of={o.color} />{kind === "case" ? <code>{o.label}</code> : o.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+
+function ShareButton({ code, picks }: { code: string; picks: number[] }) {
+  const [state, setState] = useState<{ link: string; copied: boolean } | null>(null);
+  useEffect(() => { setState(null); }, [code]);
+  const share = async () => {
+    const link = `${location.origin}${location.pathname}${toHash({ code, picks })}`;
+    try { await navigator.clipboard.writeText(link); setState({ link, copied: true }); } catch { setState({ link, copied: false }); }
+  };
+  return (
+    <div className="ml-auto flex items-center gap-x-3">
+      <span role="status" className="sr-only">{state?.copied ? "Link copied" : ""}</span>
+      {state && !state.copied && <input readOnly value={state.link} aria-label="Link to this program" onFocus={(e) => e.currentTarget.select()} className="h-11 w-52 rounded-[9px] border border-line bg-bg px-3" autoFocus />}
+      <button type="button" onClick={share} className="min-h-11 min-w-30 rounded-[9px] border border-line px-4 font-semibold hover:border-chan">{state?.copied ? "Link copied" : "Copy link"}</button>
+    </div>
+  );
+}
+
+const KIND: Record<Way["outcome"]["kind"], string> = { exit: "Finishes", deadlock: "Deadlock", panic: "Panics", running: "Keeps running" };
+
+/** Every way the program can end, worked out by trying all the orders. */
+function Ways({ session, off, onFollow }: { session: Session; off: boolean; onFollow: (picks: number[]) => void }) {
+  const [found, setFound] = useState<{ of: unknown; survey: Survey } | null>(null);
+  const program = session.program as Parameters<typeof survey>[0];
+  useEffect(() => {
+    // Let the new scene appear first.
+    const timer = setTimeout(() => setFound({ of: program, survey: survey(program) }), 60);
+    return () => clearTimeout(timer);
+  }, [program]);
+  const top = useRef<HTMLElement>(null);
+  const ready = found?.of === program ? found.survey : null;
+  const showing = wayOf(session);
+  const follow = (picks: number[]) => {
+    onFollow(picks);
+    const player = top.current!.previousElementSibling!;
+    if (player.getBoundingClientRect().top < 0) player.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
+  const LIMIT = 8;
+  const count = ready?.ways.length ?? 0;
+  return (
+    <section ref={top} className="grid gap-x-10 gap-y-5 py-[clamp(30px,3.4vw,50px)] lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]" aria-label="Ways this program can end">
+      <div>
+        <h2 className="max-w-[17ch] font-display text-[clamp(26px,2.7vw,36px)] leading-[1.08] font-semibold tracking-[-0.01em] text-balance">
+          {!ready ? "Trying every order" : !count ? "It doesn’t end by itself" : !ready.complete ? `At least ${count} ways to end` : count === 1 ? "It always ends the same way" : `${count} ways this can end`}
+        </h2>
+        <p className="mt-3 max-w-[38ch] text-mute text-pretty">
+          {!ready || count ? "Go doesn’t promise who runs first. This list comes from trying the orders it allows." : "None of the orders tried so far came to an end."}
+        </p>
+        {ready?.race && (
+          <div className="mt-5 max-w-[40ch] border-l-4 border-fault pl-4">
+            <p className="font-semibold">There is a data race on <code>{ready.race.mem}</code></p>
+            <p className="mt-1 text-mute text-pretty">Two goroutines use it without waiting for each other, and at least one of them changes it.</p>
+            <button type="button" disabled={off} onClick={() => follow(ready.race!.picks)} className="mt-2 min-h-11 font-semibold underline underline-offset-4 hover:text-chan">Watch it happen</button>
+          </div>
+        )}
+      </div>
+      <ol className={`divide-y divide-line border-y border-line ${count ? "" : "hidden"} ${off ? "opacity-40" : ""}`} inert={off}>
+        {ready?.ways.slice(0, LIMIT).map((w) => (
+          <li key={w.key} className="flex items-center gap-x-6 gap-y-1 py-2.5 max-sm:flex-wrap">
+            <p className={`w-24 flex-none font-semibold ${w.outcome.kind === "exit" ? "" : "text-fault"}`}>{KIND[w.outcome.kind]}</p>
+            <p className="min-w-0 flex-1 text-[15px] max-sm:order-3 max-sm:basis-full"><Printed way={w} /></p>
+            {w.key === showing
+              ? <span className="flex min-h-11 flex-none items-center text-[15px] text-mute max-sm:ml-auto">Showing this one</span>
+              : <button type="button" onClick={() => follow(w.picks)} className="min-h-11 flex-none text-[15px] font-semibold underline underline-offset-4 hover:text-chan max-sm:ml-auto">Watch it</button>}
+          </li>
+        ))}
+        {count > LIMIT && <li className="py-3 text-[15px] text-mute">And {ready!.complete ? "" : "at least "}{count - LIMIT} more, which differ in what they print or in what order.</li>}
+      </ol>
+    </section>
+  );
+}
+
+function Printed({ way }: { way: Way }) {
+  if (!way.output.length) return <span className="text-mute">prints nothing</span>;
+  return way.output.map((line, i) => <span key={i}>{i > 0 && <span className="text-mute">, then </span>}<code>{line || "an empty line"}</code></span>);
+}

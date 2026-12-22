@@ -1,0 +1,54 @@
+<Simulation id="handoff" />
+
+<Section title="Either side can be the one that waits">
+
+It’s natural to think of a send as dropping a value off for someone to collect later. With an unbuffered channel there is nowhere to leave it. `ch <- n` finishes only when another goroutine receives, and `<-ch` finishes only when another goroutine sends.
+
+Try switching **Who gets there first**. The hatched part of the timeline, which is time spent waiting, moves from one goroutine to the other. The output stays the same. Somebody always waits, and `main` always gets 42.
+
+Then set the buffer size to 1 and let the worker go first. Now nobody waits. The value sits in the channel until `main` picks it up.
+
+</Section>
+
+<Section title="A finished send isn’t finished work">
+
+When a send on an unbuffered channel finishes, you know that the receiver has the value. You don’t know whether it has done anything with it yet.
+
+Here the worker receives a message and prints it. `main` sends the message and returns, and when `main` returns the whole program ends.
+
+</Section>
+
+<Simulation id="promise" />
+
+<Section title="Waiting for the work, not just the handoff">
+
+Both runs are correct Go. If you ran this program many times, you could see either one, so a test that passes on your laptop might fail somewhere else.
+
+If `main` needs the work to be done, it has to wait for that separately. The worker could send something back when it finishes, or `main` could call `wg.Wait()` on a WaitGroup.
+
+</Section>
+
+<Section title="A common mistake: both halves in one goroutine">
+
+This program has a send and a receive, one right after the other, so it looks complete. Run it and see where it stops.
+
+</Section>
+
+<Simulation id="mistake" />
+
+<Section title="Give each side its own goroutine">
+
+The fix doesn’t change what is sent or received. It moves the send into its own goroutine, so that one side can wait while the other catches up.
+
+Go could only report this deadlock because every goroutine was stuck. In a larger program something else is usually still running, such as a web server. Then there is no error at all, just a goroutine that never wakes up.
+
+</Section>
+
+<Section title="What to remember">
+
+- A send waits for a receive, and a receive waits for a send.
+- The value goes straight across. The channel never stores it.
+- A finished send means the value was received, not that it was used.
+- The two sides have to be in different goroutines.
+
+</Section>

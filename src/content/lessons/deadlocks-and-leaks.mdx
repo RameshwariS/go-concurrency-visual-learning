@@ -1,0 +1,42 @@
+<Simulation id="two-locks" />
+
+<Section title="A deadlock is a circle">
+
+Each goroutine holds one lock and waits for the other one. `g1` can’t go on until `g2` lets go, and `g2` can’t go on until `g1` does. Neither did anything wrong by itself. The problem is that they take the locks in opposite order.
+
+It doesn’t happen every time. Choose **They miss each other** and the same program finishes. That’s why this kind of bug can pass every test and still stop your server one night.
+
+</Section>
+
+<Section title="The same order, everywhere">
+
+Switch to **Same order**. Now both take `a` first. Whoever gets it can also get `b`, because nobody else can be holding `b` while waiting for `a`. A circle can’t form.
+
+It works for any number of locks, as long as all of your code takes them in one order.
+
+</Section>
+
+<Section title="A common mistake: leaving a goroutine behind">
+
+Go only reports a deadlock when every goroutine is stuck. If just one is stuck and the rest carry on, there’s no message at all. This program asks two goroutines the same question and uses the first answer.
+
+</Section>
+
+<Simulation id="leak" />
+
+<Section title="Every goroutine needs a way out">
+
+`slow` is leaked. It will wait for the rest of the program’s life and keep everything it uses in memory. One leaked goroutine is harmless. One for every request will bring a server down after a while.
+
+Here a buffer with room for both answers is enough, because then every send can finish. When a goroutine does more work than one send, tell it to stop with a context. That’s the last lesson.
+
+</Section>
+
+<Section title="What to remember">
+
+- Waiting in a circle means waiting forever.
+- Always take several locks in the same order.
+- Go reports a deadlock only when all goroutines are stuck. A single stuck one is silent.
+- When you start a goroutine, know how it will end.
+
+</Section>

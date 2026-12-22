@@ -1,0 +1,42 @@
+<Simulation id="buffer" />
+
+<Section title="A few slots between the two sides">
+
+With a buffer, a send only needs a free slot. The sender leaves its value there and carries on, and the receiver picks it up later. Values come out in the order they went in.
+
+Try each **buffer size** with the sender first. The larger the buffer, the longer the sender can run ahead. But it still has to stop once every slot is taken.
+
+</Section>
+
+<Section title="It only helps when one side is ahead">
+
+Now let the receiver be the faster one. `main` waits before every value, and the buffer stays empty no matter how large it is. If the receiver is always waiting, a larger buffer changes nothing.
+
+So a buffer is good for smoothing things out. It covers for a sender that works in bursts, or a receiver that is slow now and then. It can’t make a slow receiver keep up.
+
+</Section>
+
+<Section title="A common mistake: a buffer that hides the problem">
+
+In the last lesson, a send and a receive in the same goroutine got stuck. Adding a buffer of 1 seems to fix that. Then somebody adds one more send.
+
+</Section>
+
+<Simulation id="overflow" />
+
+<Section title="Pick the size for a reason">
+
+The buffer didn’t solve the problem. It only moved it to the second value. If a program needs a certain buffer size to avoid getting stuck, it will break as soon as somebody sends more than that.
+
+Start without a buffer. Add one when you can say what the number stands for, such as one slot for each goroutine that will send a result.
+
+</Section>
+
+<Section title="What to remember">
+
+- A send waits only when the buffer is full. A receive waits only when it’s empty.
+- Values come out in the order they went in.
+- With a buffer, a finished send doesn’t mean that anyone has the value yet.
+- A buffer can hide a deadlock until there is one value more.
+
+</Section>

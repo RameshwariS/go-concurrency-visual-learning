@@ -1,0 +1,38 @@
+<Simulation id="pool" />
+
+<Section title="One queue, a fixed number of workers">
+
+Goroutines are cheap, but what they do often isn’t. If you start one for each of ten thousand downloads, all ten thousand run at once. A pool starts a few workers, and they take jobs from a shared channel until it’s empty.
+
+Nobody assigns the jobs. Each worker takes the next one as soon as it’s free, so a slow job holds up one worker and not the others.
+
+</Section>
+
+<Section title="More workers isn’t always faster">
+
+Go from one worker to two, and the time drops from 400 ms to 200. A third worker changes nothing here, because four jobs still take two rounds. In real programs there is also a limit somewhere else, such as the number of CPU cores or how much a database can take. Measure before you add more.
+
+</Section>
+
+<Section title="A common mistake: nobody closes the results">
+
+Most pools also send something back. The workers can’t close `results`, because each one only knows about itself. So it’s easy to forget that somebody has to.
+
+</Section>
+
+<Simulation id="results" />
+
+<Section title="One more goroutine, just for closing">
+
+The fix is a goroutine that waits for all workers and then closes the channel. It can’t be `main`, at least not before the loop. If `main` waited there, nobody would receive the results, and the workers could never finish.
+
+</Section>
+
+<Section title="What to remember">
+
+- A pool puts a limit on how much runs at the same time.
+- Closing `jobs` tells the workers to stop when the queue is empty.
+- Wait for the workers and close `results` in a goroutine of its own.
+- Results come back in the order they’re finished, not the order they were started.
+
+</Section>

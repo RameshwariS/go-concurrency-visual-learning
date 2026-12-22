@@ -1,0 +1,46 @@
+<Simulation id="lost" />
+
+<Section title="One line, three steps">
+
+`count++` is a single line, but it reads the value, adds 1 and writes the result back. If another goroutine reads in between, both start from the same number, and one of the two updates disappears.
+
+On the timeline, the open dots are reads and the solid ones are writes. In the run that loses an update, both reads come before both writes. In the lucky run each goroutine finishes before the next one starts.
+
+</Section>
+
+<Section title="A race is a bug even when the result is right">
+
+The lucky run prints 2, but the program still has a data race: two goroutines use the same variable, at least one of them writes, and nothing decides who goes first. Go makes few promises about a program like that. Run your tests with `go test -race`, and Go will report races that happen while they run.
+
+</Section>
+
+<Section title="A Mutex lets one goroutine in at a time">
+
+`mu.Lock()` waits until the lock is free and then takes it. `mu.Unlock()` gives it back. Everything in between belongs to one goroutine at a time, so nobody can read a value that is halfway through an update.
+
+</Section>
+
+<Simulation id="locked" />
+
+<Section title="A common mistake: locking only the write">
+
+It’s tempting to keep the locked part as small as possible. In this version every write is protected, and the race is still there.
+
+</Section>
+
+<Simulation id="half-lock" />
+
+<Section title="Lock the whole update">
+
+A lock protects a decision, not a line. The new value depends on the old one, so the read and the write have to happen under the same lock. The rule also covers code that only reads. If anyone writes to a variable while others use it, every use needs the lock.
+
+</Section>
+
+<Section title="What to remember">
+
+- `count++` is a read and a write, and another goroutine can get in between.
+- The same lock has to cover every read and every write of the shared value.
+- Use `defer mu.Unlock()` when a function can return early.
+- Run your tests with `-race`. It only finds races in code that actually runs.
+
+</Section>

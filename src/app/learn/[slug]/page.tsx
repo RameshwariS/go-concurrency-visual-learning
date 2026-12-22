@@ -1,0 +1,40 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { LessonEnd } from "@/components/LessonEnd";
+import { LessonScope } from "@/components/LessonScope";
+import { SiteFooter } from "@/components/SiteFooter";
+import { SiteHeader } from "@/components/SiteHeader";
+import { lessons, pages, type LessonSlug } from "@/content/lessons";
+
+type Props = { params: Promise<{ slug: string }> };
+
+export const dynamicParams = false;
+export const generateStaticParams = () => lessons.map(({ slug }) => ({ slug }));
+
+const find = (slug: string) => lessons.find((l) => l.slug === slug);
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const lesson = find((await params).slug);
+  return lesson ? { title: lesson.title, description: lesson.lead } : {};
+}
+
+export default async function LessonPage({ params }: Props) {
+  const { slug } = await params;
+  const lesson = find(slug);
+  if (!lesson) notFound();
+  const { default: Lesson } = await pages[slug as LessonSlug]();
+  return (
+    <>
+      <SiteHeader slug={slug} />
+      <main id="main" className="gutter">
+        <div className="grid items-end gap-x-10 gap-y-3 pt-[clamp(24px,2vw,30px)] pb-[clamp(18px,1.6vw,24px)] lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]">
+          <h1 className="font-display text-[clamp(34px,3.2vw,46px)] leading-[1.02] font-semibold tracking-[-0.015em] text-balance">{lesson.title}</h1>
+          <p className="max-w-[64ch] text-[18px] leading-normal text-mute text-pretty">{lesson.lead}</p>
+        </div>
+        <LessonScope slug={slug}><Lesson /></LessonScope>
+        <LessonEnd slug={slug} />
+      </main>
+      <SiteFooter />
+    </>
+  );
+}

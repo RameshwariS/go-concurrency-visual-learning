@@ -1,0 +1,48 @@
+<Simulation id="hello" />
+
+<Section title="The program doesn’t wait for them">
+
+`go` starts a function and moves on to the next line right away. From then on two goroutines can run, and Go decides who gets a turn and when.
+
+Switch between the three **valid runs**. They all come from the same code. `main` is a goroutine too, but a special one. When it returns, the program ends, and whatever the others were doing is cut off.
+
+</Section>
+
+<Section title="Starting order isn’t running order">
+
+You might expect goroutines to run in the order you start them. They often don’t. Go only promises that a goroutine starts running after the `go` statement. It says nothing about which of several goroutines goes first.
+
+</Section>
+
+<Simulation id="order" />
+
+<Section title="Order has to come from you">
+
+There are six possible orders here, and you can look at three of them. If your program needs a certain order, something in the code has to create it. That’s what channels, WaitGroups and locks are for, and the next lessons cover each of them.
+
+Each goroutine prints its own number because every round of the loop has its own `i`. That is true since Go 1.22. In older code you may still see `i := i` inside the loop, which did the same thing by hand.
+
+</Section>
+
+<Section title="A common mistake: sleeping until it’s probably done">
+
+A sleep looks like an easy way to wait. It works on your machine for as long as your guess is long enough. Run this one and see what happens when the work takes longer than you thought.
+
+</Section>
+
+<Simulation id="sleepy" />
+
+<Section title="Wait for the work, not for the clock">
+
+A longer sleep doesn’t fix it. It makes the program slower on good days and still wrong on bad ones. The fixed version waits for the goroutine itself, with a WaitGroup, so it takes exactly as long as the work does.
+
+</Section>
+
+<Section title="What to remember">
+
+- `go f()` starts `f` and doesn’t wait for it.
+- When `main` returns, every other goroutine is stopped.
+- Without coordination, any order is possible.
+- `time.Sleep` is never a way to wait for work.
+
+</Section>

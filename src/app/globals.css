@@ -1,0 +1,198 @@
+@import "tailwindcss";
+
+/* light-dark() picks a side from color-scheme, so each token holds both themes.
+   `static` keeps every token, because goroutine colors are looked up by number at run time. */
+@theme static {
+  --color-*: initial;
+  --color-bg: light-dark(#fff, #0e1112);
+  --color-stage: light-dark(#f0f2f1, #161a1b);
+  --color-raise: light-dark(#fff, #20272a);
+  --color-line: light-dark(#cbd1cf, #30383a);
+  --color-ink: light-dark(#121617, #eef2f1);
+  --color-mute: light-dark(#4f595b, #a0acad);
+  --color-on: light-dark(#fff, #0e1112);
+  --color-go: #00add8;
+  --color-go-ink: #06181d;
+  --color-chan: light-dark(#007793, #2bc4ec);
+  --color-fault: light-dark(#c4141f, #ff5257);
+  --color-g1: light-dark(#666c00, #e6ee86);
+  --color-g2: light-dark(#5b2fc9, #9c7dff);
+  --color-g3: light-dark(#c72c7c, #ff8cc0);
+  --color-g4: light-dark(#b04e00, #f0923c);
+  --color-g5: light-dark(#00784f, #5fe0ac);
+  --color-g6: light-dark(#4b433b, #c9bfb2);
+}
+@theme inline {
+  --font-display: var(--font-funnel), "Trebuchet MS", sans-serif;
+  --font-sans: var(--font-hanken), system-ui, sans-serif;
+  --font-mono: var(--font-redhat), ui-monospace, Menlo, monospace;
+}
+
+@layer base {
+  html { color-scheme: dark; background: var(--color-bg); }
+  html[data-theme="light"] { color-scheme: light; }
+  body { background: var(--color-bg); color: var(--color-ink); font: 16px/1.55 var(--font-sans); overflow-x: clip; }
+  code, pre, samp { font-family: var(--font-mono); font-variant-ligatures: none; }
+  code { font-size: 0.92em; font-weight: 500; overflow-wrap: anywhere; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-chan); outline-offset: 2px; }
+}
+
+@utility gutter {
+  margin-inline: auto;
+  width: 100%;
+  max-width: calc(1240px + 2 * clamp(16px, 3vw, 48px));
+  padding-inline: clamp(16px, 3vw, 48px);
+}
+
+/* The player. It responds to its own width, not the window's. */
+@layer components {
+  .player { container-type: inline-size; }
+  .player-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+    grid-template-areas: "bar bar" "code stage" "code say" "ctl trace";
+    /* The scene takes the extra room when the code column is taller. */
+    grid-template-rows: auto 1fr auto auto;
+  }
+  .player-ask { grid-area: say; }
+  .sandbox-grid { grid-template-areas: "bar bar" "code stage" "code say" "code next" "ctl trace"; grid-template-rows: auto 1fr auto auto auto; }
+  @container (max-width: 900px) {
+    .player-grid { grid-template: "bar" "stage" "say" "trace" "ctl" "code" / minmax(0, 1fr); }
+    .sandbox-grid { grid-template: "bar" "code" "stage" "say" "next" "trace" "ctl" / minmax(0, 1fr); }
+    .player-ask { grid-area: auto; grid-row: say-start / ctl-end; grid-column: 1; }
+  }
+  .player-stage { position: relative; min-height: var(--wide); }
+  .player-stage .stage-svg { position: absolute; inset: 0; }
+  .player-say { min-height: 170px; }
+  .player-code { line-height: 27px; padding-block: 16px; box-sizing: content-box; min-height: calc(var(--rows) * 1lh + var(--bar, 0px)); }
+  .player-code[data-long] { line-height: 23px; font-size: 14px; }
+  /* The sandbox: a see-through text field sits exactly on top of the colored lines. */
+  .player-code[data-edit] { font-size: 15px; line-height: 25px; }
+  .code-line[data-wrong] { background: color-mix(in oklab, var(--color-fault) 18%, transparent); }
+  .sandbox-grid .player-say { min-height: 124px; }
+  /* A long program scrolls next to the scene, so the controls stay in reach. */
+  @container (min-width: 901px) { .sandbox-grid .player-code { flex: 1 1 0; min-height: 350px; overflow-y: auto; } }
+  .code-field {
+    position: absolute; inset: 0; left: calc(42px + var(--marks)); width: calc(100% - 42px - var(--marks));
+    font: inherit; font-variant-ligatures: none; tab-size: 3; white-space: pre; resize: none; overflow: hidden;
+    color: transparent; caret-color: var(--color-ink); outline: none;
+  }
+  .code-field::selection { color: transparent; background: color-mix(in oklab, var(--color-chan) 38%, transparent); }
+  .player-code:has(.code-field:focus-visible) { outline: 3px solid var(--color-chan); outline-offset: -3px; }
+  /* Below 16px, phones zoom in when a text field gets focus. */
+  @container (max-width: 560px) {
+    .player-code[data-edit] { font-size: 16px; }
+    .code-field { left: calc(34px + var(--marks)); width: calc(100% - 34px - var(--marks)); }
+  }
+  .player-output { height: 106px; padding-block: 12px; }
+  /* Short laptop screens: the whole player fits in the window. */
+  @media (max-height: 820px) {
+    .player-stage { min-height: var(--tight); }
+    .player-code { line-height: 24px; padding-block: 12px; }
+    .player-output { height: 88px; padding-block: 8px; }
+  }
+  @container (max-width: 900px) { .player-say { min-height: 154px; } }
+  @container (max-width: 560px) { .player-stage { min-height: var(--tight); } }
+  /* On phones the scene stays in view while you read the code under it. */
+  @container (max-width: 560px) {
+    @media (min-height: 600px) { .player-stage:not([data-tall]) { position: sticky; top: 0; z-index: 4; } }
+  }
+
+  .stage-svg text { font: 500 14px var(--font-sans); fill: var(--color-mute); }
+  .stage-svg .mono { font-family: var(--font-mono); font-variant-ligatures: none; }
+  .stage-svg.tiny .mono { font-size: 12.5px; }
+  .stage-svg .own { font-weight: 600; fill: var(--c); }
+
+  .pill .body { fill: var(--c); stroke: var(--c); stroke-width: 2; transition: fill 0.3s; }
+  .pill text { fill: var(--color-on); font-weight: 600; font-size: 15px; }
+  .pill .mark { fill: var(--color-on); }
+  .pill .halo { fill: none; stroke: var(--c); stroke-width: 2; opacity: 0; }
+  .pill[data-status="blocked"] .body { fill: var(--color-stage); stroke-dasharray: 5 4; }
+  .pill:is([data-status="done"], [data-status="stopped"]) .body { fill: var(--color-stage); }
+  .pill:is([data-status="blocked"], [data-status="stopped"]) :is(text, .mark) { fill: var(--c); }
+  .pill[data-status="done"] .body { stroke: color-mix(in oklab, var(--c) 40%, var(--color-stage)); }
+  .pill[data-status="done"] .mark { fill: color-mix(in oklab, var(--c) 40%, var(--color-stage)); }
+  .pill[data-status="done"] text { fill: var(--color-mute); }
+  .pill[data-status="blocked"]:not([data-frozen]) .halo { animation: halo 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes halo { from { opacity: 0.8; transform: scale(1); } to { opacity: 0; transform: scale(1.22, 1.6); } }
+
+  .arm { fill: color-mix(in oklab, var(--c) 14%, transparent); stroke: var(--c); stroke-width: 2.5; transition: fill 0.3s, stroke 0.3s; }
+  .gate { fill: var(--color-stage); stroke: var(--color-chan); stroke-width: 3; transition: fill 0.3s; }
+  .gate[data-state="closed"] { fill: color-mix(in oklab, var(--color-chan) 20%, var(--color-stage)); }
+  .gate[data-state="nil"] { stroke-dasharray: 4 5; opacity: 0.7; }
+  .shut { stroke: var(--color-chan); stroke-width: 5; stroke-linecap: round; }
+  .box rect { fill: var(--color-bg); stroke: var(--color-mute); stroke-width: 2.5; transition: fill 0.3s, stroke 0.3s; }
+  .box path { fill: none; stroke: var(--color-mute); stroke-width: 2.5; stroke-linecap: round; }
+  .box .solid { fill: var(--color-mute); stroke: none; }
+  .box[data-held] rect { fill: var(--c); stroke: var(--c); }
+  .box[data-held] path { stroke: var(--color-on); }
+  .box[data-held] .solid { fill: var(--color-on); }
+  .box[data-bad] rect { stroke: var(--color-fault); }
+  .joined .arm { stroke: var(--color-chan); fill: color-mix(in oklab, var(--color-chan) 26%, transparent); }
+  .joined .gate { fill: color-mix(in oklab, var(--color-chan) 45%, var(--color-stage)); }
+
+  .code-line { transition: background-color 0.25s; }
+  .code-line[data-on] { background: color-mix(in oklab, var(--c) 11%, transparent); }
+  /* Quiet and channel text move toward full ink here, so they stay readable on the tint. */
+  .code-line[data-on] > * {
+    --color-mute: color-mix(in oklab, light-dark(#4f595b, #a0acad) 45%, var(--color-ink));
+    --color-chan: color-mix(in oklab, light-dark(#007793, #2bc4ec) 62%, var(--color-ink));
+  }
+  .code-line[data-on="acting"] { background: color-mix(in oklab, var(--c) 24%, transparent); }
+
+  .trace-range { opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+  .trace-range::-webkit-slider-thumb { width: var(--cell); height: var(--h); }
+  .trace-range::-moz-range-thumb { width: var(--cell); height: var(--h); border: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  .pill[data-status="blocked"] .halo { opacity: 0.5; transform: scale(1.1, 1.25); transform-box: fill-box; transform-origin: center; }
+}
+
+/* The landing page's scene. It sits directly on the page, with the timeline across the full width. */
+@layer components {
+  .hero-grid {
+    display: grid; column-gap: 40px; align-items: center;
+    grid-template: "text stage" auto "pick say" auto "trace trace" auto / minmax(0, 5fr) minmax(0, 8fr);
+    padding-top: 18px;
+  }
+  .hero-stage { height: var(--wide); }
+  .hero-say { min-height: 124px; }
+  .hero-trace { margin-inline: max(-18px, -1 * clamp(16px, 3vw, 48px)); }
+  .hero-trace > div { border-top: 0; }
+  @media (max-height: 820px) { .hero-stage { height: var(--tight); } }
+  @media (max-width: 1000px) {
+    .hero-grid { grid-template: "text" "pick" "stage" "say" "trace" / minmax(0, 1fr); padding-top: 30px; row-gap: 18px; }
+    .hero-stage { height: var(--tight); margin-inline: -10px; }
+    .hero-say { min-height: 140px; }
+  }
+
+  /* The learning path. A trunk runs down the left side and every part is a lane that leaves it. */
+  .map { --in: 64px; --mark: 30px; position: relative; z-index: 0; }
+  .pill-tag { display: flex; align-items: center; gap: 7px; height: var(--mark, 30px); padding-inline: 11px 13px; border-radius: 99px; background: var(--c); color: var(--color-on); font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .map > .pill-tag { margin-left: -4px; }
+  .map-part { position: relative; padding-left: var(--in); }
+  .map-part:not(:last-child)::before, .map-head::before { content: ""; position: absolute; left: 14px; top: 0; bottom: 0; width: 4px; background: var(--color-g1); }
+  .map-part { --head: 22px; }
+  .map-head { position: relative; padding: 40px 0 var(--head); }
+  .map-head::before { left: calc(14px - var(--in)); bottom: calc(var(--head) - 14px); }
+  .map-lane { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: 10px; }
+  .map-lane::before { content: ""; position: absolute; left: calc(14px - var(--in)); top: calc(var(--mark) / 2 - 24px); width: calc(var(--in) - 14px); height: 26px; z-index: -1; border: solid var(--c); border-width: 0 0 4px 4px; border-bottom-left-radius: 24px; }
+  .map-lane > li { position: relative; }
+  .map-lane > li:not(:last-child)::before { content: ""; position: absolute; left: 0; right: -6px; top: calc(var(--mark) / 2 - 2px); height: 4px; background: var(--color-line); }
+  .map-lane > li[data-done]::before { background: var(--c); }
+  .map-stop { display: block; position: relative; padding-right: 20px; }
+  .map-mark { display: flex; align-items: center; height: var(--mark); margin-bottom: 14px; color: var(--c); font-size: 26px; }
+  @media (max-width: 900px) {
+    .map { --in: 48px; }
+    .map-lane { grid-template-columns: minmax(0, 1fr); }
+    .map-lane > li { padding-bottom: 26px; }
+    .map-lane > li:not(:last-child)::before { left: 11px; right: auto; top: 14px; bottom: -14px; width: 4px; height: auto; }
+    .map-stop { display: grid; grid-template-columns: 42px minmax(0, 1fr); padding-right: 0; }
+    .map-stop:has(.pill-tag) { grid-template-columns: minmax(0, 1fr); padding-left: 42px; }
+    .map-stop:has(.pill-tag) .map-mark { margin-left: -46px; margin-bottom: 8px; }
+    .map-mark { margin-bottom: 0; }
+  }
+}

@@ -1,0 +1,40 @@
+<Simulation id="pipeline" />
+
+<Section title="Each stage does one thing">
+
+A pipeline is a row of goroutines with channels between them. Each one receives from the stage before it, does its part, and sends the result on. `gen` doesn’t know what happens to its numbers, and `square` doesn’t know where they come from.
+
+The stages work at the same time. While `main` prints one result, `square` can already have the next one ready.
+
+</Section>
+
+<Section title="The slowest stage sets the pace">
+
+Without a buffer, no stage can get more than one value ahead. If `main` is slow, `square` waits, and then `gen` waits as well. That’s useful, because the work never piles up in memory.
+
+With a buffer of 2, the first stages run ahead until the slots are full. The hatched parts of the timeline move around, but every value still goes through all three stages.
+
+</Section>
+
+<Section title="A common mistake: the news stops halfway">
+
+When the first stage is done, it closes its channel. That ends the loop in the second stage. Is it enough?
+
+</Section>
+
+<Simulation id="broken-pipe" />
+
+<Section title="Every stage closes its own channel">
+
+Closing doesn’t travel down the line by itself. Each stage has to pass it on: when your input ends, close your output. Many people write `defer close(out)` as the first line of a stage, so that it happens however the function ends.
+
+</Section>
+
+<Section title="What to remember">
+
+- Give each stage one input channel, one output channel and one job.
+- Stages run side by side, and the slowest one decides the speed.
+- The stage that sends on a channel closes it.
+- If the last stage stops early, the ones before it get stuck. Give them a way to stop, such as a context.
+
+</Section>

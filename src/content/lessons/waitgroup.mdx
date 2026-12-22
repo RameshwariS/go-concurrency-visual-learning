@@ -1,0 +1,40 @@
+<Simulation id="counter" />
+
+<Section title="It’s only a counter">
+
+A WaitGroup counts the tasks that aren’t done yet. Starting a task adds one, finishing it takes one off, and `wg.Wait()` stops until the count is 0.
+
+Set **Who gets there first** to the tasks. Now both are done before `main` even reaches `Wait`, so it doesn’t stop at all. Your code doesn’t have to know which of the two happened.
+
+</Section>
+
+<Section title="wg.Go, and the longer way">
+
+`wg.Go` came with Go 1.25. It adds one, starts the goroutine, and takes one off when the function returns. In older code you’ll see those steps written out with `wg.Add(1)` and `defer wg.Done()`.
+
+Switch **Written with** to compare the two. The counter does the same thing in both. The long version just gives you more to get wrong, as you’ll see next.
+
+</Section>
+
+<Section title="A common mistake: adding from inside the goroutine">
+
+This looks tidy, because each task counts itself. But a goroutine doesn’t have to start running right away. What if `main` gets to `Wait` first?
+
+</Section>
+
+<Simulation id="late-add" />
+
+<Section title="Count first, then start">
+
+`main` found the counter at 0, so it had nothing to wait for. When `Add` comes before the `go` statement, the task is counted before anything else can happen. `wg.Go` always does it in that order, so use it whenever you can.
+
+</Section>
+
+<Section title="What to remember">
+
+- `wg.Wait()` returns when the counter reaches 0.
+- Prefer `wg.Go` to writing `Add`, `go` and `Done` yourself.
+- If you do write them, call `Add` before `go`, and use `defer` for `Done`.
+- A WaitGroup tells you that tasks are done. It doesn’t carry their results.
+
+</Section>

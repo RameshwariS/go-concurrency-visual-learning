@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Go concurrency design proposal</title>
+<meta name="claude:search" content="A visual design proposal for a website that teaches Go concurrency through animation. It holds a working mockup of the lesson page: play, step or drag through a goroutine handoff on an unbuffered channel, answer a prediction question, and change the buffer size. Dark graphite with Go cyan, plus a light theme, phone frames, deadlock and race scenes, palette and type. A style guide or UI prototype.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@500;600;700&family=Hanken+Grotesk:wght@400;500;600&family=Red+Hat+Mono:wght@400;500;600&display=swap">
+<style>
+/* The page shows both themes side by side, so each band fixes its own scheme. */
+:root{color-scheme:dark;
+--bg:light-dark(#fff,#0E1112);--stage:light-dark(#F0F2F1,#161A1B);--raise:light-dark(#fff,#20272A);
+--line:light-dark(#CBD1CF,#30383A);--ink:light-dark(#121617,#EEF2F1);--mute:light-dark(#4F595B,#A0ACAD);
+--g1:light-dark(#666C00,#E6EE86);--g2:light-dark(#5B2FC9,#9C7DFF);--g3:light-dark(#C72C7C,#FF8CC0);
+--g4:light-dark(#B04E00,#F0923C);--g5:light-dark(#007F55,#5FE0AC);--g6:light-dark(#4B433B,#C9BFB2);
+--chan:light-dark(#007793,#2BC4EC);--fault:light-dark(#C4141F,#FF5257);--on:light-dark(#fff,#0E1112);--go:#00ADD8;
+--display:"Funnel Display","Trebuchet MS",sans-serif;--mono:"Red Hat Mono",ui-monospace,Menlo,monospace}
+.day{color-scheme:light}.night{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0E1112;color:#EEF2F1;font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{background:var(--bg);color:var(--ink);padding-block:clamp(36px,5vw,80px);padding-inline:max(16px,(100vw - 1240px)/2,3vw)}
+.band.first{padding-top:clamp(20px,2.4vw,34px)}
+h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.05;margin:0;text-wrap:balance;letter-spacing:-.01em}
+h1{font-size:clamp(30px,3.4vw,42px)}h2{font-size:clamp(30px,3.6vw,46px)}h3{font-size:22px;line-height:1.2}
+p{margin:0;max-width:66ch;text-wrap:pretty}.lead{color:var(--mute);margin-top:10px;font-size:17px;max-width:78ch}
+.head{margin-bottom:clamp(20px,2.4vw,34px)}
+code,samp{font-family:var(--mono);font-size:.93em}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--chan);outline-offset:2px}
+
+/* Lesson page */
+.lesson{container-type:inline-size;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;overflow:clip;text-align:left}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);grid-template-areas:"bar bar" "code stage" "code narr" "ctl trace"}
+.bar{grid-area:bar;display:flex;align-items:center;gap:10px 20px;padding:12px 20px;border-bottom:1px solid var(--line)}
+.bar b{font:600 18px/1.2 var(--display)}.bar span{color:var(--mute);font-size:14px}.bar .sim{margin-left:auto}
+.ticks{display:flex;gap:4px}.ticks i{width:14px;height:6px;border-radius:3px;background:var(--line)}.ticks .d{background:var(--mute)}.ticks .n{background:var(--go);width:26px}
+.code{grid-area:code;display:flex;flex-direction:column;border-right:1px solid var(--line)}
+.src{padding:16px 0 14px;overflow-x:auto;font:500 15px/27px var(--mono);font-variant-ligatures:none}
+.ln{display:grid;grid-template-columns:42px 20px 1fr;white-space:pre;tab-size:3;transition:background .3s}
+.ln>i{font-style:normal;color:var(--mute);text-align:right;padding-right:10px;font-size:13px}
+.ln svg{width:12px;height:12px;margin:7.5px 0 0 2px;opacity:0;overflow:visible}
+.ln.at svg{opacity:1}.ln.at.b svg path{fill:none;stroke:var(--c);stroke-width:2}
+.ln.at{background:color-mix(in oklab,var(--c) 11%,transparent)}.ln.at.on{background:color-mix(in oklab,var(--c) 26%,transparent)}
+.ln .k{color:var(--mute)}.ln .c{color:var(--chan)}.ln .s{color:var(--ink)}
+.out{margin-top:auto;padding:12px 20px;border-top:1px solid var(--line);font-size:14px;color:var(--mute);display:flex;gap:14px;align-items:baseline}
+.out samp{color:var(--ink);font-size:15px;min-height:1.5em}
+.knobs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 20px 18px;border-top:1px solid var(--line);font-size:14px}
+fieldset{border:0;padding:0;margin:0}legend{padding:0 0 6px;color:var(--mute)}
+.seg{display:flex;background:var(--stage);border-radius:9px;padding:3px}
+.seg label{flex:1;display:grid;position:relative}
+.seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.seg span{display:grid;place-items:center;min-height:38px;padding:0 8px;border-radius:7px;font-weight:600;white-space:nowrap}
+.seg :checked+span{background:var(--raise);box-shadow:0 0 0 1px var(--line)}.seg :focus-visible+span{outline:3px solid var(--chan)}
+.stage{grid-area:stage;background:var(--stage);height:356px}.stage svg{display:block;width:100%;height:100%}
+.narr{grid-area:narr;background:var(--stage);min-height:198px;padding:0 28px 26px;display:flex;align-items:center}
+.narr p{font:500 clamp(19px,2.1cqi,24px)/1.32 var(--display);max-width:40em}
+.ask{grid-area:narr;z-index:3;background:var(--raise);padding:16px 24px;display:flex;flex-direction:column;justify-content:center;gap:12px}
+.ask[hidden]{display:none}.ask p{font:600 18px/1.3 var(--display)}.ask .why{font:16px/1.45 "Hanken Grotesk",sans-serif}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.opts button,.go,.alt{min-height:46px;padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:var(--bg);font-weight:500;font-size:15px;line-height:1.25;text-align:left}
+.opts button:hover,.alt:hover{border-color:var(--chan)}
+.go{background:var(--go);border-color:var(--go);color:#06181D;font-weight:600;text-align:center}.go:hover{filter:brightness(1.1)}
+.alt{text-align:center}.acts{display:flex;gap:8px;flex-wrap:wrap}
+.ctl{grid-area:ctl;display:flex;align-items:center;gap:6px;padding:14px 20px;border-top:1px solid var(--line);border-right:1px solid var(--line)}
+.ctl>button{width:46px;height:46px;flex:none;border-radius:50%;border:0;background:transparent;display:grid;place-items:center}
+.ctl>button:hover{background:var(--stage)}.ctl>.play,.ctl>.play:hover{background:var(--go);color:#06181D;width:54px;height:54px;margin-inline:4px}
+.ctl svg{width:20px;height:20px;fill:currentColor}.ctl :disabled{opacity:.35;cursor:default}.ctl>.play:disabled{background:var(--line);color:var(--ink);opacity:.6}
+.ctl .seg{margin-left:auto}.ctl .seg span{padding:0 9px;font-size:14px}
+.trace{grid-area:trace;position:relative;height:112px;border-top:1px solid var(--line)}
+.trace svg{display:block;width:100%;height:100%}
+.trace input{position:absolute;left:78px;top:0;width:calc(100% - 98px);height:100%;margin:0;opacity:0;cursor:ew-resize}
+.trace input::-webkit-slider-thumb{width:var(--cw);height:112px}.trace input::-moz-range-thumb{width:var(--cw);height:112px;border:0}
+.trace:has(:focus-visible){outline:3px solid var(--chan);outline-offset:-3px}
+@container(max-width:900px){
+.grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"bar" "stage" "narr" "trace" "ctl" "code"}
+.bar{padding:12px 16px;flex-wrap:wrap}.bar .n3{display:none}.ticks i{width:9px}.ticks .n{width:18px}.code,.ctl{border-right:0}.code{border-top:1px solid var(--line)}.out{margin-top:0}
+.ctl,.out,.knobs{padding-inline:16px}.narr{min-height:154px;padding:0 18px 16px}
+.ask{grid-area:auto;grid-row:narr-start/ctl-end;grid-column:1;padding:16px 18px}
+.trace input{width:calc(100% - 94px)}}
+@container(max-width:560px){.stage{height:312px}.opts{grid-template-columns:1fr}.src{font-size:14px}.ln{grid-template-columns:34px 20px 1fr}.bar{gap:2px 14px}.ticks{display:none}.bar .n2{margin-left:auto}.bar .sim{margin-left:0;flex-basis:100%}}
+@container(max-width:345px){.ctl{gap:0;padding-inline:10px}.ctl>.play,.ctl>.play:hover{margin-inline:0}.ctl .seg span{padding:0 7px}}
+
+/* SVG drawing */
+svg text{font:500 14px "Hanken Grotesk",sans-serif;fill:var(--mute)}
+svg .m{font-family:var(--mono);font-variant-ligatures:none}svg .mid{text-anchor:middle}svg .end{text-anchor:end}
+.still *{transition:none!important}
+.mv{transition:transform var(--t,.65s) cubic-bezier(.5,0,.2,1),opacity .35s}
+.pill rect{fill:var(--c);stroke:var(--c);stroke-width:2;transition:fill .3s}.pill text{fill:var(--on);font-weight:600;font-size:15px}.pill path{fill:var(--on)}
+.pill .halo{fill:none;opacity:0}
+.pill.b .body{fill:var(--stage);stroke-dasharray:5 4}.pill.b text{fill:var(--c)}.pill.b path{fill:var(--c)}
+.pill.b .halo{animation:pulse 1.8s ease-out infinite;transform-box:fill-box;transform-origin:center}
+.pill.d{opacity:.42}.pill.d .body{fill:var(--stage)}.pill.d text{fill:var(--c)}.pill.d path{fill:var(--c)}
+@keyframes pulse{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(1.22,1.6)}}
+.trail{stroke:var(--c);stroke-width:4;stroke-linecap:round;fill:none;transition:stroke-dashoffset var(--t,.65s) cubic-bezier(.5,0,.2,1)}
+.arm{fill:color-mix(in oklab,var(--c) 14%,transparent);stroke:var(--c);stroke-width:2.5;transform-box:fill-box;transition:transform .4s,opacity .3s,fill .3s,stroke .3s}
+.gate{fill:var(--stage);stroke:var(--chan);stroke-width:3}.join .gate{fill:color-mix(in oklab,var(--chan) 45%,var(--stage))}
+.join .arm{stroke:var(--chan);fill:color-mix(in oklab,var(--chan) 26%,transparent)}
+.tok path,.tok rect,.tok circle{fill:var(--c)}.tok text{fill:var(--on);font-weight:600}
+.st{font-weight:600;fill:var(--c)}.lbl{fill:var(--chan);font-weight:600;font-size:16px}
+
+/* Lower sections */
+.phones{display:grid;grid-template-columns:minmax(0,390px) minmax(0,390px) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:center}
+.phone{border:9px solid #2A3133;border-radius:40px;overflow:clip;background:var(--bg)}
+.phone .lesson{border:0;border-radius:0;height:740px;overflow-y:auto;scrollbar-width:none}
+.phone .stage{position:sticky;top:0;z-index:4}.phone .ask{z-index:3}
+.notes{display:grid;gap:22px}.notes p{color:var(--mute);margin-top:6px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
+.scene{background:var(--stage);border-radius:14px;padding:clamp(16px,2vw,28px);display:flex;flex-direction:column}
+.scene>svg{width:100%;max-width:500px;margin:10px auto;overflow:visible}
+.scene .top{display:flex;justify-content:space-between;align-items:center;gap:12px}.scene .cap{min-height:3.2em}
+.scene samp{display:block;margin-top:10px;color:var(--fault);min-height:1.55em}
+.forms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));}
+.forms svg{display:block;width:100%}.forms p{color:var(--mute);margin-top:6px}.forms div>*:not(svg){padding-right:20px}
+.cross{margin-inline:calc(-1*max(16px,(100vw - 1240px)/2,3vw))}
+.row{display:grid;grid-template-columns:1fr 1fr}
+.half{background:var(--stage);color:var(--ink);display:flex;align-items:center;gap:14px;height:54px;font:500 15px var(--mono)}
+.half.night{padding-left:max(16px,(100vw - 1240px)/2,3vw)}.half.day{padding-right:max(16px,(100vw - 1240px)/2,3vw)}
+.half u{width:6.5ch}.half.night hr{order:1}.half hr{flex:1;border:0;height:5px;margin:0;background:var(--c)}.half u{text-decoration:none;color:var(--mute)}
+.tag{display:inline-flex;align-items:center;gap:8px;background:var(--c);color:var(--on);border-radius:99px;padding:5px 14px 5px 11px;font:600 15px "Hanken Grotesk",sans-serif;width:104px}
+.tag svg{width:12px;height:12px;overflow:visible;fill:currentColor}
+.type{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(24px,4vw,64px);align-items:end;margin-top:clamp(40px,5vw,72px)}
+.type .big{font:600 clamp(40px,6.4vw,84px)/.98 var(--display);letter-spacing:-.02em}.type small{display:block;font-size:15px;color:var(--mute);margin-top:14px}
+.type pre{margin:0;font:500 16px/1.7 var(--mono);font-variant-ligatures:none;overflow-x:auto;tab-size:4}.type pre b{font-weight:500;color:var(--mute)}.type pre i{font-style:normal;color:var(--chan)}
+.type .txt{font-size:17px}
+.ask-you{background:#00ADD8;color:#06181D}.ask-you ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px clamp(24px,4vw,64px)}
+.ask-you li p{margin-top:6px;font-size:17px}.ask-you li{border-top:2px solid #06181D;padding-top:14px}
+@media(max-width:1080px){.phones{grid-template-columns:repeat(2,minmax(0,390px));justify-content:center}.notes{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.phones,.two,.type,.ask-you ul,.notes{grid-template-columns:minmax(0,1fr)}.phones{justify-items:center}.forms{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:28px}
+.half{flex-wrap:wrap;height:auto;padding-block:9px;gap:4px 10px;font-size:13px}.half.night{padding-right:0}.half.night hr{order:0;min-width:20px}.half.day hr{flex:none;width:100%;margin:12px 0 13px}.half.day{padding-left:10px;align-content:flex-start}.half.day s,.half.night s{flex-basis:100%;height:0}.half.day s{display:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}.pill.b .halo{opacity:.5;transform:scale(1.1,1.25)}}
+</style>
+</head>
+<body>
+
+<section class="band first night">
+  <div class="head"><h1>Lesson page design</h1>
+  <p class="lead">Every control here works. The trace under the animation is also the scrubber, so you can drag it.</p></div>
+  <div class="lesson" id="hero"></div>
+</section>
+
+<section class="band day">
+  <div class="head"><h2>Light theme, paused at a prediction</h2>
+  <p class="lead">Before the key moment, playback stops and the rest of the trace is covered. Learners commit to an answer, then watch what happens. They can also skip it.</p></div>
+  <div class="lesson" id="light"></div>
+</section>
+
+<section class="band night">
+  <div class="head"><h2>On a phone</h2></div>
+  <div class="phones">
+    <div class="phone night"><div class="lesson" id="ph1" tabindex="0" role="region" aria-label="Phone preview, dark"></div></div>
+    <div class="phone day"><div class="lesson" id="ph2" tabindex="0" role="region" aria-label="Phone preview, light"></div></div>
+    <div class="notes">
+      <div><h3>The animation stays put</h3><p>Scroll inside a phone. The scene pins to the top, so it is still visible while you read the code.</p></div>
+      <div><h3>Controls sit mid-screen</h3><p>Trace and playback come straight after the explanation, within reach of a thumb.</p></div>
+      <div><h3>Nothing jumps</h3><p>Every region keeps a fixed height. The question covers the controls instead of pushing them down.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band night" style="padding-top:0">
+  <div class="head"><h2>Four kinds of channel, four shapes</h2>
+  <p class="lead">Receivers sit on the upper lane and senders on the lower one. The shape tells you what the channel will do.</p></div>
+  <div class="forms" id="forms"></div>
+</section>
+
+<section class="band night" style="padding-top:0">
+  <div class="head"><h2>When things go wrong</h2>
+  <p class="lead">Red is kept for failures. These two scenes show how a stuck program and a lost update will look.</p></div>
+  <div class="two">
+    <div class="scene"><div class="top"><h3>Deadlock</h3><button class="alt" id="dlb">Replay</button></div><svg id="dl" viewBox="0 0 340 300" role="img" aria-label="main waits to send on channel a, which only worker receives from. worker waits to send on channel b, which only main receives from. The four links form a closed loop."></svg><p class="cap" id="dlc"></p><samp id="dls"></samp></div>
+    <div class="scene"><div class="top"><h3>Race</h3><button class="alt" id="rcb">Replay</button></div><svg id="rc" viewBox="0 0 340 300" role="img" aria-label="main and worker both read 7 from count, both add one, and both write 8. One update is lost."></svg><p class="cap" id="rcc"></p><samp id="rcs"></samp></div>
+  </div>
+</section>
+
+<section class="band night" style="padding-top:0">
+  <div class="head"><h2>Color follows the goroutine, by day and night</h2>
+  <p class="lead">Six hues can’t all stay distinct for color-blind readers, so each goroutine also has a shape. Values keep the shape and color of the goroutine that made them. The ratio is text contrast against the stage.</p></div>
+  <div class="cross" id="cross"></div>
+  <div class="type">
+    <div><p class="big">A send waits for its receive</p><small>Funnel Display for headings and the step-by-step explanation</small></div>
+    <div><p class="txt">An unbuffered channel has no room to hold a value. The sender has to wait until someone is ready to take it, and the receiver has to wait until someone has something to give.</p><small>Hanken Grotesk for lesson text and controls</small></div>
+    <div><pre><b>select</b> {
+<b>case</b> v := <i>&lt;-results</i>:
+	fmt.Println(v)
+<b>case</b> <i>&lt;-ctx.Done()</i>:
+	<b>return</b> ctx.Err()
+}</pre><small>Red Hat Mono for code, with ligatures off so <code>&lt;-</code> looks the way you type it</small></div>
+    <div><p class="txt">Code is colored by meaning, not by syntax. Channels are cyan, the running line takes its goroutine’s color, and keywords stay quiet.</p></div>
+  </div>
+</section>
+
+<section class="band ask-you">
+  <div class="head"><h2>Choices to approve</h2></div>
+  <ul>
+    <li><h3>Goroutines move, channels stay still</h3><p>Position along a lane shows how far a goroutine has got. Waiting looks like being stopped at a gate.</p></li>
+    <li><h3>Cyan belongs to channels and playback</h3><p>No goroutine is ever cyan, so a cyan shape always means a channel or a control.</p></li>
+    <li><h3>The trace is covered until you predict</h3><p>This is firmer than an optional quiz. Skipping takes one click.</p></li>
+    <li><h3>“Rendezvous” is a working title</h3><p>It is the word for two goroutines meeting at an unbuffered channel. Swap in your own name if you have one.</p></li>
+  </ul>
+</section>
+
+<script>
+{
+const $=(s,e=document)=>e.querySelector(s),esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+// One shape per goroutine, drawn in a 12-unit box centred on 0,0
+const SH=['M-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0','M-5.5-5.5h11v11h-11z','M0-6.5L6.5 5.5h-13z','M0-7L7 0L0 7L-7 0z','M-2.2-6.5h4.4v4.3h4.3v4.4h-4.3v4.3h-4.4v-4.3h-4.3v-4.4h4.3z','M-3.4-6h6.8L7 0L3.4 6h-6.8L-7 0z'];
+const pill=(id,name,g,w)=>`<g class="pill mv" id="${id}" style="--c:var(--g${g+1})"><rect class="halo" x="${-w/2}" y="-18" width="${w}" height="36" rx="18"/><rect class="body" x="${-w/2}" y="-18" width="${w}" height="36" rx="18"/><path d="${SH[g]}" transform="translate(${-w/2+17})"/><text x="${-w/2+30}" y="5">${name}</text></g>`;
+const token=(id,g,t)=>`<g class="tok mv" id="${id}" style="--c:var(--g${g+1})">${g?'<rect x="-15" y="-15" width="30" height="30" rx="5"/>':'<circle r="16"/>'}<text class="m mid" y="5">${t}</text></g>`;
+const mv=(e,x,y,o=1)=>{e.style.transform=`translate(${x}px,${y}px)`;e.style.opacity=o};
+
+const SRC=b=>['func main() {',`	ch := make(chan int${b?', 1':''})`,'','	go func() {','		n := 6 * 7','		ch <- n','	}()','','	v := <-ch','	fmt.Println("got", v)','}'];
+const hi=s=>esc(s).replace(/("[^"]*")|\b(func|go|make|int)\b|\b(chan|ch)\b|(&lt;-)/g,(m,a,k)=>a?`<span class="s">${m}</span>`:k?`<span class="k">${m}</span>`:`<span class="c">${m}</span>`);
+const POS={m:{start:.09,make:.2,go:.32,recv:.6,print:.77,end:.93},w:{go:.32,calc:.43,send:.6,end:.8}};
+const LINE={m:{start:1,make:2,go:4,recv:9,print:10,end:11},w:{go:5,calc:5,send:6,end:7}};
+
+// A step is [main at, main state, worker at, worker state, who acts, value is with, text]
+function run(buf,first){
+  const S=[['start','r','','','m','','The program starts with one goroutine: main.'],
+  ['make','r','','','m','',buf?'main makes a channel with room for one value.':'main makes a channel with no buffer. It can pass a value along, but it has nowhere to keep one.'],
+  ['go','r','go','r','m','','The go statement starts a second goroutine. From here, Go may run either one first.']];
+  const tail=(d)=>[['recv','r','end','d','w','m',d],['print','r','end','d','m','m','main prints the value.'],['end','d','end','d','m','','main returns, and the program ends.']];
+  let link,q;
+  if(first==='main'){
+    q={q:'main is about to run v := <-ch, and nothing has been sent yet. What will main do?',a:['Read 0 and carry on','Stop and wait for a value','Crash with a deadlock'],ok:1,why:['Not this time. A receive gives the zero value only once a channel is closed, and this one is open.','Yes. The channel is empty, so a receive has to wait.','Not yet. A deadlock needs every goroutine to be stuck, and the worker can still run.']};
+    S.push(['recv','b','go','r','m','','main reaches <-ch first. No value is there, so main stops and waits.'],
+    ['recv','b','calc','r','w','w','The worker works out 42. main is parked, using no CPU while it waits.'],
+    ['recv','r','send','r','mw','w','The worker reaches ch <- n. A receiver is already waiting, so the send can go ahead.'],
+    ['recv','r','send','r','mw','m',buf?'42 goes straight to main, because main was already waiting. The buffer stays empty.':'42 passes straight from the worker to main. The channel never stored it.'],
+    ...tail('The worker has nothing left to do, so it finishes. main now has 42 in v.'));link=[6,6];
+  }else if(!buf){
+    q={q:'The worker is about to run ch <- n, and main isn’t receiving yet. What will the worker do?',a:['Leave 42 in the channel and finish','Stop and wait for a receiver','Drop the value and carry on'],ok:1,why:['Not with this channel. It has no buffer, so there is nowhere to leave a value.','Yes. With no buffer, a send can’t finish until someone receives.','Never. A plain send doesn’t drop values. It waits instead.']};
+    S.push(['go','r','calc','r','w','w','The worker gets going first and works out 42.'],
+    ['go','r','send','b','w','w','The worker reaches ch <- n first. Nobody is receiving and there is no buffer, so it stops, still holding 42.'],
+    ['recv','r','send','r','mw','w','main reaches <-ch. The worker is already waiting, so the two can meet.'],
+    ['recv','r','send','r','mw','m','42 passes straight from the worker to main. The channel never stored it.'],
+    ...tail('The worker is free again and finishes. main now has 42 in v.'));link=[6,6];
+  }else{
+    q={q:'The worker is about to run ch <- n, and main isn’t receiving yet. What will the worker do?',a:['Leave 42 in the channel and finish','Stop and wait for a receiver','Drop the value and carry on'],ok:0,why:['Yes. The buffer has a free slot, so the send finishes right away.','That is what happens with no buffer. This channel has one free slot.','Never. A plain send doesn’t drop values. Here it has a slot to use.']};
+    S.push(['go','r','calc','r','w','w','The worker gets going first and works out 42.'],
+    ['go','r','send','r','w','c','The buffer has a free slot, so the worker leaves 42 there without waiting for anyone.'],
+    ['go','r','end','d','w','c','The worker finishes. Its value stays in the channel.'],
+    ['recv','r','end','d','m','c','main reaches <-ch and finds 42 already there.'],
+    ['recv','r','end','d','m','m','main takes 42 straight away. Nobody had to wait in this run.'],
+    ['print','r','end','d','m','m','main prints the value.'],['end','d','end','d','m','','main returns, and the program ends.']);link=[4,7];
+  }
+  return{S:S.map(a=>({mp:a[0],ms:a[1],wp:a[2],ws:a[3],who:a[4],tok:a[5],say:a[6]})),q,link,at:2};
+}
+
+function mount(id,o){
+  const el=document.getElementById(id);let buf=o.buf||0,first=o.first||'main',i=o.i,answered=!!o.answered,playing=false,timer,speed=1,R=run(buf,first),W=0,H=0;
+  const seg=(n,l,opts,v)=>`<fieldset><legend>${l}</legend><div class="seg">${opts.map(([x,t])=>`<label><input type="radio" id="${id}-${n}-${x}" name="${id}-${n}" value="${x}" ${x==v?'checked':''}><span>${t}</span></label>`).join('')}</div></fieldset>`;
+  el.innerHTML=`<div class="grid"><div class="bar"><b>Rendezvous</b><span class="n3">Unbuffered channels</span><div class="ticks" aria-hidden="true">${Array.from({length:12},(_,k)=>`<i class="${k<2?'d':k==2?'n':''}"></i>`).join('')}</div><span class="n2">Lesson 3 of 12</span><span class="sim">Simulated, not a real Go run</span></div>
+  <div class="stage"><svg aria-hidden="true"></svg></div><div class="narr"><p aria-live="polite"></p></div><div class="ask" hidden></div>
+  <div class="trace"><svg aria-hidden="true"></svg><input type="range" id="${id}-seek" min="0" step="1" aria-label="Step"></div>
+  <div class="ctl"><button class="prev" aria-label="Step back"><svg viewBox="0 0 20 20"><path d="M3 3h3v14H3zM17 3v14L7 10z"/></svg></button><button class="play"></button><button class="next" aria-label="Step forward"><svg viewBox="0 0 20 20"><path d="M14 3h3v14h-3zM3 3v14l10-7z"/></svg></button><div class="seg" role="group" aria-label="Speed">${[[.5,'½×'],[1,'1×'],[2,'2×']].map(([x,t])=>`<label><input type="radio" id="${id}-sp-${x*2}" name="${id}-sp" value="${x}" ${x==1?'checked':''} aria-label="${x} times speed"><span>${t}</span></label>`).join('')}</div></div>
+  <div class="code"><div class="src" tabindex="0" role="region" aria-label="Go code"></div><div class="out"><span>Output</span><samp></samp></div><div class="knobs">${seg('buf','Buffer size',[[0,'0'],[1,'1']],buf)}${seg('first','Who gets there first',[['main','main'],['worker','worker']],first)}</div></div></div>`;
+  const st=$('.stage svg',el),tr=$('.trace svg',el),seek=$('.trace input',el),ask=$('.ask',el),play=$('.play',el),src=$('.src',el);
+
+  function code(){src.innerHTML=SRC(buf).map((t,k)=>{const w=k>=4&&k<=6;return`<div class="ln" style="--c:var(--g${w?2:1})"><i>${k+1}</i><svg viewBox="-7 -7 14 14"><path fill="var(--c)" d="${SH[w?1:0]}"/></svg><span>${hi(t)||' '}</span></div>`}).join('')}
+  function build(){
+    W=st.clientWidth;H=st.clientHeight;if(!W)return;const s=H<340,y1=s?88:106,y2=s?232:274,yc=(y1+y2)/2,x=p=>p*W,g=buf?23:6,cx=x(.6);
+    st.innerHTML=`<g fill="none" stroke="var(--line)" stroke-width="4" stroke-linecap="round"><path d="M${x(.09)} ${y1}H${x(.93)}"/><path class="wl mv" d="M${x(.32)} ${y1}V${y2-22}Q${x(.32)} ${y2} ${x(.32)+22} ${y2}H${x(.8)}"/></g>
+    <path class="trail" id="${id}tm" pathLength="100" stroke-dasharray="100" style="--c:var(--g1)" d="M${x(.09)} ${y1}H${x(.93)}"/><path class="trail" id="${id}tw" style="--c:var(--g2)" d="M${x(.32)} ${y1}V${y2-22}Q${x(.32)} ${y2} ${x(.32)+22} ${y2}H${x(.8)}"/>
+    ${[['make','make'],['go','go'],['recv','<-ch'],['print','Println'],['end','exit']].map(([k,t])=>`<text class="m mid" x="${x(POS.m[k])}" y="${y1-32}">${esc(t)}</text>`).join('')}
+    <g class="wl mv">${[['calc','6 * 7'],['send','ch <-'],['end','return']].map(([k,t])=>`<text class="m mid" x="${x(POS.w[k])}" y="${y2+42}">${esc(t)}</text>`).join('')}</g>
+    <g class="ch mv"><rect class="arm up" style="--c:var(--g1);transform-origin:bottom" x="${cx-21}" y="${y1+18}" width="42" height="${yc-g-y1-18}"/><rect class="arm dn" style="--c:var(--g2);transform-origin:top" x="${cx-21}" y="${yc+g}" width="42" height="${y2-18-yc-g}"/><rect class="gate" x="${cx-25}" y="${yc-g}" width="50" height="${g*2}" rx="${buf?8:6}"/><text class="m lbl" x="${cx+38}" y="${yc-2}">ch</text><text class="cap" x="${cx+38}" y="${yc+16}"></text></g>
+    ${token(id+'tk',1,'42')}${pill(id+'pw','worker',1,98)}${pill(id+'pm','main',0,84)}<text class="st mid" id="${id}sm" style="--c:var(--g1)" y="${y1-56}"></text><text class="st mid" id="${id}sw" style="--c:var(--g2)" y="${y2+64}"></text>`;
+    st.G={x,y1,y2,yc};const p=$(`#${id}tw`,st);st.L=p.getTotalLength();p.style.strokeDasharray=st.L;
+  }
+  function trace(){
+    const w=tr.clientWidth;if(!w)return;const n=R.S.length,x0=78,cw=(w-x0-20)/n,ys=[36,78],b=R.S.findIndex(s=>s.wp);seek.max=n-1;$('.trace',el).style.setProperty('--cw',cw+'px');seek.style.width=(w-x0-20)+'px';
+    let h=`<defs><pattern id="${id}h" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.5" height="7" fill="var(--mute)"/></pattern></defs><text class="st" style="--c:var(--g1)" x="18" y="41">main</text><text class="st" style="--c:var(--g2)" x="18" y="83">worker</text>`;
+    const last=(!answered)?R.at:n-1;
+    [['ms',0],['ws',1]].forEach(([k,r])=>R.S.forEach((s,j)=>{const v=s[k];if(!v||j>last||(v==='d'&&R.S[j-1][k]==='d'))return;const x=x0+j*cw,c=`var(--g${r+1})`,o=j<=i?1:.38;
+      h+=v==='r'?`<rect x="${x}" y="${ys[r]-7}" width="${cw+.6}" height="14" fill="${c}" opacity="${o}"/>`:v==='b'?`<g opacity="${o}"><rect x="${x}" y="${ys[r]-7}" width="${cw}" height="14" fill="url(#${id}h)"/><path d="M${x} ${ys[r]-7}h${cw}M${x} ${ys[r]+7}h${cw}" stroke="${c}" stroke-width="2"/></g>`:`<rect x="${x}" y="${ys[r]-11}" width="4" height="22" rx="2" fill="${c}" opacity="${o}"/>`}));
+    if(b<=last)h+=`<path d="M${x0+b*cw+1} ${ys[0]}V${ys[1]}" stroke="var(--g2)" stroke-width="2" opacity="${b<=i?1:.38}"/>`;
+    const[a,z]=R.link;if(z<=last){const p=x0+(a+.5)*cw,q=x0+(z+.5)*cw;h+=`<g opacity="${z<=i?1:.45}" stroke="var(--bg)" stroke-width="2" fill="var(--chan)"><path d="M${p} ${ys[1]}L${q} ${ys[0]}" stroke="var(--chan)" stroke-width="4"/><circle cx="${p}" cy="${ys[1]}" r="6"/><circle cx="${q}" cy="${ys[0]}" r="6"/></g>`}
+    if(!answered){const x=x0+(R.at+1)*cw;h+=`<rect x="${x}" y="14" width="${w-20-x}" height="84" rx="8" fill="var(--stage)" stroke="var(--line)"/><text class="mid" x="${(x+w-20)/2}" y="61">${w-20-x>190?'Covered until you predict':'Predict first'}</text>`}
+    tr.innerHTML=h+`<g class="mv" style="transform:translate(${x0+(i+.5)*cw}px)"><path d="M0 14V98" stroke="var(--ink)" stroke-width="2"/><path d="M-7 6h14v7l-7 7l-7-7z" fill="var(--ink)"/></g>`;
+  }
+  function paint(){
+    const s=R.S[i],G=st.G;if(!G)return;el.style.setProperty('--t',.65/speed+'s');
+    const mx=G.x(POS.m[s.mp]),wx=s.wp?G.x(POS.w[s.wp]):G.x(.32),q=k=>$(`#${id}${k}`,st);
+    mv(q('pm'),mx,G.y1);q('pm').setAttribute('class','pill mv '+s.ms);mv(q('pw'),wx,s.wp?G.y2:G.y1,s.wp?(s.ws==='d'?.42:1):0);q('pw').setAttribute('class','pill mv '+s.ws);if(s.ms==='d')q('pm').style.opacity=.42;
+    q('tm').style.strokeDashoffset=100-(POS.m[s.mp]-.09)/.84*100;q('tw').style.strokeDashoffset=s.wp?Math.max(0,G.x(.8)-wx):st.L;
+    st.querySelectorAll('.wl').forEach(e=>e.style.opacity=s.wp?1:0);$('.ch',st).style.opacity=i?1:0;
+    const up=s.mp==='recv'&&(s.ms==='b'||s.who==='mw'||s.tok==='c'),dn=s.wp==='send';
+    $('.up',st).style.cssText+=`;transform:scaleY(${up?1:0});opacity:${up?1:0}`;$('.dn',st).style.cssText+=`;transform:scaleY(${dn?1:0});opacity:${dn?1:0}`;
+    $('.ch',st).classList.toggle('join',s.who==='mw');$('.cap',st).textContent=buf?`${s.tok==='c'?1:0} of 1 slot used`:'no buffer';
+    const T=s.tok,cx=G.x(.6);mv(q('tk'),T==='m'?mx:T==='c'?cx:wx,T==='m'?G.y1+38:T==='c'?G.yc:G.y2-38,T?1:0);
+    const note=(e,t,x)=>{e.textContent=t;e.setAttribute('x',Math.max(80,Math.min(W-80,x)))};
+    note(q('sm'),s.ms==='b'?'waiting for a sender':'',mx);note(q('sw'),s.ws==='b'?'waiting for a receiver':'',wx);
+    src.childNodes.forEach((l,k)=>{const w=k>=4&&k<=6,p=w?(s.wp&&LINE.w[s.wp]):LINE.m[s.mp],on=p===k+1&&!(w&&s.ws==='d'&&!s.who.includes('w')),z=w?s.ws:s.ms;l.className='ln'+(on?' at':'')+(on&&s.who.includes(w?'w':'m')?' on':'')+(on&&z==='b'?' b':'')});
+    $('.narr p',el).textContent=s.say;$('.out samp',el).textContent=R.S.findIndex(z=>z.mp==='print')<=i?'got 42':'nothing yet';$('.out samp',el).style.color=R.S.findIndex(z=>z.mp==='print')<=i?'':'var(--mute)';
+    seek.value=i;seek.setAttribute('aria-valuetext',`Step ${i+1} of ${R.S.length}: ${s.say}`);
+    $('.prev',el).disabled=!i;$('.next',el).disabled=i===R.S.length-1||(!answered&&i===R.at);play.disabled=!answered&&i===R.at;
+    play.innerHTML=`<svg viewBox="0 0 20 20"><path d="${playing?'M4 3h4v14H4zM12 3h4v14h-4z':'M5 2.5v15L17.5 10z'}"/></svg>`;play.setAttribute('aria-label',playing?'Pause':'Play');
+    const show=!answered&&i===R.at;if(show&&ask.hidden)question();ask.hidden=!show;trace();
+  }
+  function question(){ask.innerHTML=`<p>${esc(R.q.q)}</p><div class="opts">${R.q.a.map((t,k)=>`<button data-k="${k}">${esc(t)}</button>`).join('')}</div><div class="acts"><button class="alt skip" style="min-height:38px;padding-block:4px;border-color:transparent;background:none;text-decoration:underline;padding-inline:0">Skip and just show me</button></div>`}
+  function go(n,stop=true){if(stop)pause();n=Math.max(0,Math.min(R.S.length-1,n));if(!answered&&n>R.at)n=R.at;i=n;paint()}
+  function pause(){playing=false;clearTimeout(timer)}
+  function tick(){if(i>=R.S.length-1||(!answered&&i>=R.at)){pause();paint();return}go(i+1,false);timer=setTimeout(tick,1900/speed)}
+  function start(){if(i>=R.S.length-1)i=0;playing=true;paint();timer=setTimeout(tick,350)}
+  function fresh(){st.classList.add('still');build();paint();st.getBoundingClientRect();requestAnimationFrame(()=>requestAnimationFrame(()=>st.classList.remove('still')))}
+  function reset(){pause();R=run(buf,first);answered=false;ask.hidden=true;i=R.at;code();fresh()}
+  ask.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.k){const k=+b.dataset.k;ask.innerHTML=`<p>${k===R.q.ok?'Correct':'Not quite'}</p><p class="why">${esc(R.q.why[k])}</p><div class="acts"><button class="go">Watch it happen</button></div>`;$('.go',ask).focus()}else{answered=true;ask.hidden=true;start();play.focus()}});
+  play.onclick=()=>{if(playing){pause();paint()}else start()};$('.prev',el).onclick=()=>go(i-1);$('.next',el).onclick=()=>go(i+1);
+  seek.oninput=()=>go(+seek.value);seek.onkeydown=e=>{if(e.key===' '){e.preventDefault();play.click()}};
+  el.addEventListener('change',e=>{const n=e.target.name;if(n===id+'-buf'){buf=+e.target.value;reset()}else if(n===id+'-first'){first=e.target.value;reset()}else if(n===id+'-sp'){speed=+e.target.value;paint()}});
+  code();const ro=new ResizeObserver(()=>{if(st.clientWidth!==W||st.clientHeight!==H)fresh()});ro.observe(st);fresh();
+}
+mount('hero',{i:4,answered:true});mount('light',{i:2,first:'worker'});mount('ph1',{i:6,answered:true});mount('ph2',{i:2});
+
+// Failure scenes: a list of frames, held on the last one until replayed
+function scene(k,frames,draw){const btn=document.getElementById(k+'b');let t;const show=n=>{draw(n);document.getElementById(k+'c').textContent=frames[n][0];document.getElementById(k+'s').textContent=frames[n][1]||''};
+  btn.onclick=()=>{clearTimeout(t);let n=0;const f=()=>{show(n);if(++n<frames.length)t=setTimeout(f,1500)};f()};show(frames.length-1)}
+const dl=$('#dl'),arc=(d,c)=>`<path class="trail" pathLength="100" stroke-dasharray="100" style="--c:${c}" d="${d}"/>`;
+dl.innerHTML=`${arc('M60 150A110 90 0 0 1 170 60','var(--g1)')}${arc('M170 60A110 90 0 0 1 280 150','var(--fault)')}${arc('M280 150A110 90 0 0 1 170 240','var(--g2)')}${arc('M170 240A110 90 0 0 1 60 150','var(--fault)')}
+${[['a',60],['b',240]].map(([n,y])=>`<rect class="gate" x="145" y="${y-9}" width="50" height="18" rx="9"/><text class="m lbl mid" x="170" y="${y<99?y-18:y+32}">${n}</text>`).join('')}
+<g class="mv lb"><text x="4" y="66">waits to send</text><text class="end" x="336" y="58">only worker</text><text class="end" x="336" y="75">receives a</text><text class="end" x="336" y="240">waits to send</text><text x="4" y="232">only main</text><text x="4" y="249">receives b</text></g>${pill('dlm','main',0,84)}${pill('dlw','worker',1,98)}<text class="mid mv" id="dlx" x="170" y="155" style="font:600 19px var(--display);fill:var(--fault)">Stuck</text>`;
+scene('dl',[['Two goroutines, two unbuffered channels. main will send on a, and worker will send on b.'],['main sends on a. It has to wait for a receiver.'],['worker sends on b. It has to wait too.'],['Each one waits for the other to receive, and neither can get that far. The scene freezes and the loop is drawn.','fatal error: all goroutines are asleep - deadlock!']],n=>{
+  const A=dl.querySelectorAll('.trail'),on=[n>0,n>2,n>1,n>2];A.forEach((a,j)=>{a.style.strokeDashoffset=on[j]?0:100;a.style.setProperty('--c',n>2?'var(--fault)':['var(--g1)','var(--fault)','var(--g2)','var(--fault)'][j])});
+  const m=$('#dlm'),w=$('#dlw');mv(m,60,150);mv(w,280,150);m.setAttribute('class','pill mv'+(n>0?' b':''));w.setAttribute('class','pill mv'+(n>1?' b':''));[m,w].forEach(p=>$('.halo',p).style.animation=n>2?'none':'');
+  dl.querySelectorAll('.lb text').forEach((t,j)=>t.style.opacity=[n>0,n>2,n>2,n>1,n>2,n>2][j]?1:0);$('#dlx').style.opacity=n>2?1:0});
+const rc=$('#rc');
+rc.innerHTML=`<path d="M64 230L140 100M276 230L200 100" stroke="var(--line)" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/><text class="m mid" x="170" y="24">count</text><rect x="122" y="36" width="96" height="64" rx="8" fill="var(--bg)" stroke="var(--ink)" stroke-width="2.5"/><text class="m mid" id="rcv" x="170" y="80" style="font-size:34px;fill:var(--ink)"></text>${token('rcm',0,'7')}${token('rcw',1,'7')}${pill('rpm','main',0,84)}${pill('rpw','worker',1,98)}<g class="mv" id="rcl"><path d="M-20 13L20-13" stroke="var(--fault)" stroke-width="4" stroke-linecap="round"/><text x="0" y="36" class="mid" style="fill:var(--fault);font-weight:600">lost</text></g>`;
+scene('rc',[['count holds 7. Both goroutines are about to run count++.'],['main reads 7.'],['worker reads 7 as well, before main has written anything back.'],['Each adds one to its own copy. Both now hold 8.'],['main writes 8.'],['worker writes 8 over it. Two increments ran, but count went up by one.','want 9, got 8']],n=>{
+  mv($('#rpm'),64,240);mv($('#rpw'),276,240);const m=$('#rcm'),w=$('#rcw');
+  mv(m,n<1?140:n<4?64:n<5?144:54,n<1?68:n<4?196:n<5?68:68,n<1||n===4?0:n>4?.75:1);mv(w,n<2?200:n<5?276:276,n<2?68:196,n<2||n>4?0:1);
+  $('text',m).textContent=$('text',w).textContent=n>2?8:7;const v=$('#rcv');v.textContent=n>3?8:7;v.style.fill=n>4?'var(--g2)':n>3?'var(--g1)':'var(--ink)';mv($('#rcl'),54,68,n>4?1:0)});
+
+// The four channel forms, hanging between one receiver lane and one sender lane
+const lane='<path d="M0 26H240" stroke="var(--g1)" stroke-width="5"/><path d="M0 184H240" stroke="var(--g2)" stroke-width="5"/>',rail=(a,b,c)=>`<path d="M49 ${a}V${b}M91 ${a}V${b}" stroke="var(--${c})" stroke-width="2.5"/>`;
+const val=(y,t)=>`<rect x="55" y="${y}" width="30" height="24" rx="5" fill="var(--g2)"/><text class="m mid" x="70" y="${y+17}" style="fill:var(--on);font-weight:600">${t}</text>`;
+$('#forms').innerHTML=[['Unbuffered','A gate with no storage. Both sides have to be there for a value to pass.',rail(29,99,'chan')+rail(111,181,'chan')+'<rect class="gate" x="45" y="99" width="50" height="12" rx="6"/>'],
+['Buffered','One slot per unit of capacity. Senders wait only when every slot is full.',rail(29,60,'chan')+rail(150,181,'chan')+'<rect class="gate" x="45" y="60" width="50" height="90" rx="8"/><path d="M45 90h50M45 120h50" stroke="var(--chan)" stroke-width="1.5"/>'+val(63,'1')+val(93,'2')],
+['Closed','The sending side is sealed. Once it is empty, receives return zero values. A send panics.',rail(29,99,'chan')+'<rect class="gate" x="45" y="99" width="50" height="12" rx="6"/><rect x="40" y="99" width="60" height="16" rx="4" fill="var(--chan)"/>'],
+['Nil','There is no channel here at all. A send or a receive waits forever.','<rect x="45" y="80" width="50" height="50" rx="8" fill="none" stroke="var(--mute)" stroke-width="2.5" stroke-dasharray="3 7" stroke-linecap="round"/>']]
+.map(([t,p,s])=>`<div><svg viewBox="0 0 240 210" fill="none" aria-hidden="true">${lane}${s}</svg><h3>${t}</h3><p>${p}</p></div>`).join('');
+
+// Contrast ratios are measured from the values in use, not typed in
+const lum=c=>{const f=v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4,[r,g,b]=[1,3,5].map(k=>f(parseInt(c.slice(k,k+2),16)));return .2126*r+.7152*g+.0722*b},ratio=(a,b)=>{const[x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return((x+.05)/(y+.05)).toFixed(1)+':1'};
+const css=getComputedStyle(document.documentElement),pair=v=>css.getPropertyValue(v).match(/#\w+/g).map(h=>h.length<5?'#'+[...h.slice(1)].map(c=>c+c).join(''):h),[sl,sd]=pair('--stage');
+$('#cross').innerHTML=[['main','--g1',0],['worker','--g2',1],['third','--g3',2],['fourth','--g4',3],['fifth','--g5',4],['sixth','--g6',5],['channel','--chan'],['failure','--fault']].map(([n,v,s])=>{const[l,d]=pair(v),mark=s===undefined?'':`<svg viewBox="-7 -7 14 14"><path d="${SH[s]}"/></svg>`;
+return`<div class="row" style="--c:var(${v})"><div class="half night"><span class="tag">${mark}${n}</span><hr><s></s>${d.toUpperCase()} <u>${ratio(d,sd)}</u></div><div class="half day"><hr><s></s>${l.toUpperCase()} <u>${ratio(l,sl)}</u></div></div>`}).join('');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<Simulation id="either" />
+
+<Section title="Waiting on several channels at once">
+
+A plain `<-a` waits on one channel, and while it waits nothing else gets through. `select` waits on all of its cases at the same time and runs the first one that can go ahead.
+
+Switch **Who sends first**. `main` doesn’t need to know which worker is faster. In both runs it takes whatever is there.
+
+</Section>
+
+<Section title="When more than one is ready">
+
+It’s easy to read a `select` from top to bottom, like a `switch`. But if several cases are ready, Go picks one of them at random. That way a busy channel at the top can’t shut out the ones below it.
+
+</Section>
+
+<Simulation id="tie" />
+
+<Section title="Giving up on something slow">
+
+`time.After` returns a channel that gets a value once the time is up. As a case in a `select`, it turns into a time limit. Change how long the work takes and see which case gets there first.
+
+</Section>
+
+<Simulation id="timeout" />
+
+<Section title="A common mistake: break inside select">
+
+Usually a `select` sits in a loop, and one of its cases means stop. The obvious way to write that is `break`.
+
+</Section>
+
+<Simulation id="deaf-break" />
+
+<Section title="Say which loop you mean">
+
+A plain `break` leaves the innermost `for`, `switch` or `select`. Here that’s the `select`, so the loop goes on, and because `stop` stays closed it never has to wait again. Give the loop a label and write `break loop`, or put the loop in a function of its own and use `return`.
+
+</Section>
+
+<Section title="What to remember">
+
+- `select` waits on every case and runs one that is ready.
+- If several are ready, the choice is random. The order you write them in doesn’t matter.
+- With a `default` case, `select` never waits.
+- `break` inside a `select` doesn’t leave the loop around it.
+
+</Section>

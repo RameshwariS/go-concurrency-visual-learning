@@ -1,0 +1,42 @@
+<Simulation id="fan" />
+
+<Section title="Out to many, back into one">
+
+Fan-out means that several goroutines receive from the same channel. Every value goes to exactly one of them, so the work is split without any extra code. Fan-in is the way back: several goroutines send on one channel, and a single receiver collects everything.
+
+It’s how you speed up the slowest stage of a pipeline. Instead of one `square`, you run as many as you need.
+
+</Section>
+
+<Section title="The order gets lost on the way">
+
+Compare the two runs. The numbers went in as 1, 2, 3, and one run gives back 20, 30, 10. Whoever finishes first sends first.
+
+If you need the original order, send the position together with the value and sort at the end. Or write each result straight into its own place in a slice.
+
+</Section>
+
+<Section title="A common mistake: every sender closes">
+
+With one sender the rule was simple: the sender closes. Here two goroutines send on the same channel, and each of them follows that rule.
+
+</Section>
+
+<Simulation id="double-close" />
+
+<Section title="With many senders, none of them closes">
+
+Each sender only knows that it is done. It can’t know about the others. So a separate goroutine waits for all of them with a WaitGroup and closes the channel once. It’s the same closer you saw in the worker pool.
+
+The run that loses a value is the worst of the three. The other two crash, so you’d notice.
+
+</Section>
+
+<Section title="What to remember">
+
+- Many receivers on one channel share the work. Each value goes to one of them.
+- Many senders on one channel merge their results.
+- Expect the results in any order.
+- Close a shared channel once, after every sender is done.
+
+</Section>
