@@ -11,7 +11,7 @@
   4. The gopher and its carrot are the only other things with a color. It has a task wherever it stands: it asks,
      warns, marks your place or shows how you are doing. On the first page two of them are goroutines, and wear
      their colors. It never appears just to fill a corner.
-  5. One corner radius (`ui`), a 4px spacing grid, and the seven text sizes below.
+  5. One corner radius (`ui`), a 4px spacing grid, and the eight text sizes below.
 */
 
 /* light-dark() picks a side from color-scheme, so each token holds both themes.
@@ -37,7 +37,7 @@
 
   --radius-ui: 4px;
 
-  /* Labels and metadata, the interface, notes, explanations, and three levels of headings. */
+  /* Labels and metadata, the interface, notes, explanations, three levels of headings, and the title of the first page. */
   --text-meta: 14px;
   --text-meta--line-height: 1.45;
   --text-ui: 15px;
@@ -52,6 +52,8 @@
   --text-h2--line-height: 1.18;
   --text-h1: clamp(34px, 3.3vw, 46px);
   --text-h1--line-height: 1.06;
+  --text-title: clamp(37px, min(5.5vw, 9.4vh), 78px);
+  --text-title--line-height: 1;
 }
 @theme inline {
   --font-sans: var(--font-overpass), "Trebuchet MS", sans-serif;
@@ -290,17 +292,28 @@
 
 /* The first page: two gophers on one line, and a channel between them. They stand for goroutines, so they wear their colors. */
 @layer components {
-  .handoff { --g: 148px; --hoop: 34px; --col: 212px; --walk: 0.9s; container-type: inline-size; margin-top: clamp(20px, 3vw, 40px); }
-  .handoff-scene { position: relative; height: calc(var(--g) + 44px); border-bottom: 3px solid var(--color-rule); }
+  /* On a short screen everything gets a little smaller, so the buttons are there without scrolling. */
+  .handoff { --g: clamp(104px, min(78px + 8vw, 21.5vh), 200px); --hoop: calc(var(--g) * 0.24); --walk: 0.9s; }
+  /* The ground goes across the whole window. What stands on it and what is in it share one column. */
+  .handoff-scene { border-bottom: 3px solid var(--color-rule); }
+  .handoff-ground { padding-block: 20px clamp(28px, 4vw, 48px); background: var(--color-stage); }
+  .handoff-field { container-type: inline-size; position: relative; width: min(1120px, 100% - 2 * clamp(16px, 3vw, 48px)); margin-inline: auto; --col: 224px; }
+  .handoff-scene > .handoff-field { height: calc(var(--g) * 1.26); }
   .actor, .cargo { position: absolute; left: 0; transition: transform var(--walk) cubic-bezier(0.45, 0.05, 0.4, 1), opacity 0.3s; }
   .actor { bottom: -5px; width: var(--g); height: var(--g); cursor: pointer; transform: translateX(var(--from)); }
   .actor[data-away] { cursor: default; transform: translateX(var(--to)); }
-  .handoff-scene { --home: calc((var(--col) - var(--g)) / 2); --meet: calc(50cqi - var(--hoop) / 2 - var(--g) - 2px); }
+  .handoff-field > * { --home: calc((var(--col) - var(--g)) / 2); --meet: calc(50cqi - var(--hoop) / 2 - var(--g) - 2px); }
   .actor[data-who="main"] { --from: var(--home); --to: var(--meet); }
   .actor[data-who="worker"] { --from: calc(100cqi - var(--home) - var(--g)); --to: calc(100cqi - var(--meet) - var(--g)); }
   .actor .gopher { width: 100%; }
   .actor .eye { transform-box: fill-box; transform-origin: center; }
-  .waddle { height: 100%; transform-origin: 50% 100%; }
+  .waddle { height: 100%; transform-origin: 50% 100%; transition: transform 0.2s; }
+  /* A gopher that can go stretches when you point at it or at its button. */
+  @media (hover: hover) {
+    .actor:not([data-away]):hover .waddle, .actor[data-who="worker"]:not([data-away]):hover ~ .cargo .waddle,
+    .handoff:has(.handoff-side[data-who="main"] .btn:not([aria-disabled]):hover) .actor[data-who="main"] .waddle,
+    .handoff:has(.handoff-side[data-who="worker"] .btn:not([aria-disabled]):hover) :is(.actor[data-who="worker"], .cargo) .waddle { transform: translateY(-7px); }
+  }
   :is(.actor, .cargo)[data-state="running"] .waddle { animation: waddle calc(var(--walk) / 3) ease-in-out 3; }
   .cargo[data-state="handing"] .waddle { animation: toss 0.65s ease-in-out; }
   @keyframes toss { 50% { transform: translateY(calc(var(--g) * -0.21)); } }
@@ -317,7 +330,7 @@
   .hoop text { font: 600 17px var(--font-mono); font-variant-ligatures: none; fill: var(--color-chan); }
   .handoff [data-gone] { opacity: 0; visibility: hidden; }
 
-  .handoff-desk { display: grid; grid-template: "main say worker" 1fr "main next worker" auto / var(--col) minmax(0, 1fr) var(--col); gap: 14px clamp(24px, 6cqi, 88px); padding-top: 18px; }
+  .handoff-desk { display: grid; grid-template: "main say worker" 1fr "main next worker" auto / var(--col) minmax(0, 1fr) var(--col); gap: 14px clamp(24px, 6cqi, 88px); }
   .handoff-side { display: grid; align-content: start; gap: 8px; }
   .handoff-side[data-who="main"] { grid-area: main; }
   .handoff-side[data-who="worker"] { grid-area: worker; }
@@ -325,18 +338,17 @@
   .handoff-line:is([data-state="running"], [data-state="handing"]) { border-color: var(--c); background: color-mix(in oklab, var(--c) 24%, transparent); }
   .handoff-line:is([data-state="waiting"], [data-state="stuck"]) { border-color: var(--c); background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--c) 24%, transparent) 0 3px, transparent 3px 9px); }
   .handoff-say { grid-area: say; display: grid; justify-items: center; text-align: center; }
-  .handoff-say > * { grid-area: 1 / 1; max-width: 34em; text-wrap: balance; }
+  .handoff-say > * { grid-area: 1 / 1; max-width: 30em; font-size: clamp(19px, 2.3cqi, 24px); line-height: 1.3; font-weight: 700; text-wrap: balance; }
   .handoff-next { grid-area: next; display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 10px; min-height: 76px; text-align: center; }
   /* Room for an error message on two lines. */
   @container (max-width: 1000px) { .handoff-next { min-height: 98px; } }
   @container (max-width: 760px) {
     .handoff-desk { grid-template: "main worker" auto "say say" auto "next next" auto / minmax(0, 1fr) minmax(0, 1fr); gap: 16px 14px; }
-    .handoff-scene { --col: calc((100cqi - 14px) / 2); }
+    .handoff-field > * { --col: calc((100cqi - 14px) / 2); }
     .handoff-line { padding-inline: 8px; font-size: 14px; }
     .hoop text { font-size: 21px; }
     .handoff-next { justify-content: start; }
   }
-  @media (max-width: 480px) { .handoff { --g: 104px; --hoop: 26px; } }
 }
 
 /* A lesson in the table of contents. */

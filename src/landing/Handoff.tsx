@@ -73,25 +73,26 @@ export function Handoff() {
 
   return (
     <section className="handoff" aria-label="Two goroutines and a carrot">
-      <div ref={scene} className="handoff-scene" aria-hidden="true">
+      <div ref={scene} className="handoff-scene" aria-hidden="true"><div className="handoff-field">
         <svg className="hoop" viewBox="0 0 34 100" data-open={(round.beat >= 2 && !round.alone) || undefined}><path d="M17 72V99" /><ellipse cx="17" cy="42" rx="14" ry="30" /><text x="17" y="0" textAnchor="middle">ch</text></svg>
         {actor("main")}
         {actor("worker")}
         <div className="cargo" data-at={round.beat >= 2 && !round.alone ? "main" : stateOf(round, "worker") === "ready" ? "home" : "channel"} data-gone={round.alone || undefined} data-state={stateOf(round, over ? "main" : "worker")}><div className="waddle"><svg viewBox="0 0 48 48"><Carrot /></svg></div></div>
-      </div>
-      <div className="handoff-desk">
+      </div></div>
+      <div className="handoff-ground"><div className="handoff-field"><div className="handoff-desk">
         {side("main")}
         {side("worker")}
         <div className="handoff-say">
           {/* Keeps room for the longest sentence, so the page doesn't move. */}
-          {everything.map((text) => <p key={text} className="h3 invisible" aria-hidden="true"><Rich>{text}</Rich></p>)}
-          <p className="h3" aria-live="polite"><Rich>{say(round, first)}</Rich></p>
+          {everything.map((text) => <p key={text} className="invisible" aria-hidden="true"><Rich>{text}</Rich></p>)}
+          <p aria-live="polite"><Rich>{say(round, first)}</Rich></p>
         </div>
         <div className="handoff-next">
+          {!round.order.length && !seen.length && <p className="text-mute">Click a gopher, or use its button.</p>}
           {over && round.alone && <code className="text-meta text-fault">{ERROR}</code>}
           {over && <button type="button" onClick={again} className="btn btn-line">{then.label}</button>}
         </div>
-      </div>
+      </div></div></div>
     </section>
   );
 }
