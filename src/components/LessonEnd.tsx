@@ -48,10 +48,10 @@ export function LessonEnd({ slug, challenge, children }: { slug: string; challen
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <div className="flex items-center gap-4">
-            <Gopher mood={done ? "happy" : "calm"} className="h-16" />
+            <Gopher mood={done ? "happy" : "calm"} carrot={done} className="h-20" />
             <div>
               <p className="font-bold" aria-live="polite">{done ? "You’ve done this lesson" : entry?.seen.length ? `${entry.seen.length} of ${entry.of} simulations watched` : "Not finished yet"}</p>
-              <p className="mt-0.5 max-w-[40ch] text-mute text-pretty">{done ? "It’s ticked off on your path." : "Watch every simulation to the end, or tick the lesson off yourself."}</p>
+              <p className="mt-0.5 max-w-[40ch] text-mute text-pretty">{done ? "The gopher gets a carrot, and the lesson is ticked off on your path." : "Watch every simulation to the end, or tick the lesson off yourself."}</p>
             </div>
           </div>
           <button type="button" onClick={() => mark(slug, !done)} className="btn btn-line">{done ? "Mark as not done" : "Mark as done"}</button>

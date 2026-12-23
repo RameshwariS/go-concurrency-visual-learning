@@ -12,10 +12,10 @@ export function SiteHeader({ slug, page }: { slug?: string; page?: "learn" | "sa
   return (
     <header className="border-b border-line">
       <a href="#main" className="btn btn-solid absolute top-1.5 left-4 z-10 -translate-y-20 focus:translate-y-0">Skip to the content</a>
-      <div className="gutter flex h-14 items-center gap-3 text-ui sm:gap-6">
-        <Link href="/" className="mr-auto flex h-11 items-center gap-2.5 text-[18px] font-bold sm:mr-0"><Logo />{site.name}</Link>
+      <div className="gutter flex h-14 items-center gap-3 text-ui max-[359px]:gap-2 sm:gap-6">
+        <Link href="/" className="mr-auto flex h-11 items-center gap-2.5 text-[18px] font-bold whitespace-nowrap max-[359px]:gap-2 sm:mr-0"><Logo />{site.name}</Link>
         {slug && <LessonSteps slug={slug} />}
-        <nav aria-label="Main" className="flex items-center gap-3 sm:ml-auto sm:gap-6">
+        <nav aria-label="Main" className="flex items-center gap-3 max-[359px]:gap-2 sm:ml-auto sm:gap-6">
           <Link href="/learn/" className={link} aria-current={page === "learn" ? "page" : undefined}>
             {slug ? <><span className="lg:hidden" aria-hidden="true">{at + 1} of {lessons.length}</span>{" "}<span className="max-lg:sr-only">Lessons</span></> : "Lessons"}
           </Link>

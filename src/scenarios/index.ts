@@ -9,13 +9,13 @@ import { pool, results } from "./pool";
 import { halfLock, locked, lost } from "./races";
 import { leak, twoLocks } from "./stuck";
 import { deafBreak, either, tie, timeout } from "./select";
-import { handoff, mistake, promise } from "./unbuffered";
+import { carrot, handoff, mistake, promise } from "./unbuffered";
 import { counter, lateAdd } from "./waitgroup";
 
 export const scenarios = {
   hello, order, sleepy,
   counter, "late-add": lateAdd,
-  handoff, promise, mistake,
+  carrot, handoff, promise, mistake,
   buffer, overflow,
   closing, "comma-ok": commaOk, "bad-close": badClose,
   either, tie, timeout, "deaf-break": deafBreak,

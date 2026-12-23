@@ -28,7 +28,7 @@ export function Challenge({ challenge: c, session, text, survey, shown, off, onW
     <section aria-label="Challenge" className="sandbox-goal">
       <div className="flex items-center gap-4">
         {/* Stripes while every order is being tried, and a hop when it works. */}
-        <Gopher mood={earned ? "happy" : verdict?.done ? "calm" : verdict ? "asking" : off ? "unsure" : "waiting"} className="h-16" />
+        <Gopher mood={earned ? "happy" : verdict?.done ? "calm" : verdict ? "asking" : off ? "unsure" : "waiting"} carrot={earned} className="h-16" />
         <div>
           <h2 className="h3">{c.name}</h2>
           <p className="mt-0.5 text-mute">Challenge {at + 1} of {challenges.length}, for the lesson <Link href={`/learn/${c.lesson}/`} prefetch={false} className="link">{lesson.title}</Link></p>

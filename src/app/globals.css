@@ -8,8 +8,9 @@
   2. Stripes mean waiting. The lane, the line of code and the timeline all use the same ones.
   3. Three voices: Overpass (drawn from highway signs) for the interface, Source Serif for explanations,
      and Overpass Mono for code.
-  4. The gopher is the only other thing with a color. It has a task wherever it stands: it asks, warns, marks
-     your place or shows how you are doing. It never appears just to fill a corner.
+  4. The gopher and its carrot are the only other things with a color. It has a task wherever it stands: it asks,
+     warns, marks your place or shows how you are doing. On the first page two of them are goroutines, and wear
+     their colors. It never appears just to fill a corner.
   5. One corner radius (`ui`), a 4px spacing grid, and the seven text sizes below.
 */
 
@@ -153,9 +154,6 @@
   .transport { grid-area: ctl; position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: 8px 16px; padding: 7px 20px; border-top: 1px solid var(--color-line); background: var(--color-raise); }
   @container (max-width: 900px) { .transport { padding-inline: 16px; } }
   @container (max-width: 345px) { .transport { padding-inline: 10px; gap: 8px; } }
-  /* On the first page, a long program scrolls so that the figure stays short. */
-  .hero-figure .player-code { flex: 1 1 0; min-height: 330px; overflow-y: auto; }
-  .hero-figure .player-say { min-height: 116px; }
   .code-field {
     position: absolute; inset: 0; left: calc(42px + var(--marks)); width: calc(100% - 42px - var(--marks));
     font: inherit; font-variant-ligatures: none; tab-size: 3; white-space: pre; resize: none; overflow: hidden;
@@ -253,49 +251,92 @@
   .stage-svg .signal-held + .signal-text { fill: var(--color-on); }
 }
 
-/* The gopher. Its colors are the same in both themes, and its outline is a deep blue instead of black. */
+/* The gopher. Its colors are the same in both themes, and its outline is a soft blue instead of black. */
 @layer components {
-  .gopher { --fur: #92dbf0; --deep: #ef9db4; --line: #1f4f66; --tan: #f7ddb5; --belly: #c4eefa; overflow: visible; }
+  .gopher { --fur: #8fdcf0; --line: #2f7391; --dark: #1d2f3a; --pink: #f9a3ba; overflow: visible; }
   .gopher :is(path, circle, ellipse) { stroke: var(--line); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
   .gopher .fur { fill: var(--fur); }
-  .gopher .deep { fill: var(--deep); stroke: none; }
-  .gopher .belly { fill: var(--belly); stroke: none; }
-  .gopher .tan { fill: var(--tan); }
-  .gopher :is(.eye, .tooth), .bubble-of :is(path, circle) { fill: #fff; }
-  .gopher .tooth { stroke-width: 2.2; }
-  .gopher .ink { fill: none; }
-  .gopher .lash { fill: none; stroke: #15303f; stroke-width: 4; }
-  .gopher .swirl { fill: none; stroke: #15303f; stroke-width: 2.8; }
-  .gopher .dot { fill: #15303f; stroke: none; }
-  .gopher .shine { fill: #fff; stroke: none; }
-  .gopher .blush { fill: #f79ab4; stroke: none; opacity: 0.75; }
-  .gopher .mouth { fill: #8c2f45; }
-  .gopher .tongue { fill: #f7879f; stroke: none; }
-  .gopher .drop { fill: #fff; stroke-width: 2.4; }
-  .gopher .heart { fill: #f4708f; stroke-width: 2.6; }
+  .gopher .tan { fill: #fbe3c0; }
+  .gopher .belly { fill: #c9f1fa; stroke: none; }
+  .gopher .pink { fill: var(--pink); stroke: none; }
+  .gopher .white { fill: #fff; }
+  .gopher .eye :is(.white, .dot), .gopher .dot { stroke: none; }
+  .gopher .dot { fill: var(--dark); }
+  .gopher :is(.lash, .swirl, .line) { fill: none; stroke: var(--dark); }
+  .gopher .lash { stroke-width: 4.5; }
+  .gopher .tooth { fill: #fff; stroke-width: 2; }
+  .gopher .mouth { fill: #a13d57; stroke-width: 2.6; }
+  .gopher .tongue { fill: #f58aa4; stroke: none; }
+  .gopher .mark { fill: none; stroke: var(--color-ink); stroke-width: 5; }
   .gopher .z { fill: none; stroke: var(--color-mute); stroke-width: 3.4; }
-  .gopher .cap-light { fill: #fff; }
-  .gopher .cap-dark { fill: #f4708f; }
-  .gopher .arm path { fill: none; stroke-width: 14; }
-  .gopher .arm path + path { stroke: var(--fur); stroke-width: 8.5; }
-  .gopher .hair path { fill: none; stroke-width: 7; }
-  .gopher .hair path + path { stroke: var(--fur); stroke-width: 3; }
+  .gopher .cap-color { fill: var(--c, #f4708f); }
+  .gopher .scarf path { fill: var(--c); }
   .gopher .pupil { transition: transform 0.3s; }
-  .gopher-body { transform-box: view-box; transform-origin: 60px 100px; transition: transform 0.4s cubic-bezier(0.4, 0, 0.4, 1.4); }
+  .gopher-body { transform-box: view-box; transform-origin: 60px 110px; transition: transform 0.4s cubic-bezier(0.4, 0, 0.4, 1.4); }
   .gopher[data-mood="asking"] .gopher-body { transform: rotate(-4deg); }
-  .gopher[data-mood="unsure"] .gopher-body { transform: rotate(4deg); }
-  .gopher[data-mood="stuck"] .gopher-body { transform: rotate(-9deg) scale(1.06, 0.88); }
+  .gopher[data-mood="stuck"] .gopher-body { transform: rotate(-7deg) scale(1.05, 0.9); }
   .gopher[data-mood="happy"] .gopher-body { animation: hop 0.5s ease-out 2; }
   @keyframes hop { 40% { transform: translateY(-9px) scale(0.97, 1.04); } }
+
+  .gopher .carrot path, .carrot path { stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+  .gopher .carrot .leaf, .carrot .leaf { fill: #6fc27a; stroke: #2f7a48; }
+  .gopher .carrot .root, .carrot .root { fill: #ff9d4d; stroke: #b1571a; }
+  .gopher .carrot .line, .carrot .line { fill: none; stroke: #b1571a; }
 
   /* It asks the questions. On phones it stands in the free corner below them. */
   .player-ask .gopher { height: 68px; }
   @container (max-width: 560px) { .player-ask .gopher { position: absolute; right: 12px; bottom: 0; height: 54px; } }
-  /* On the first page it looks over the edge of the figure, beside the buttons where there is room. */
-  .onlooker { position: relative; z-index: 1; display: flex; align-items: end; justify-content: end; gap: 14px; padding-right: 20px; pointer-events: none; }
-  .onlooker > .gopher { height: 82px; }
-  @media (min-width: 1024px) { .onlooker { margin-top: -82px; } }
-  @media (max-width: 1023px) { .onlooker { margin-top: -8px; } .onlooker > .gopher { height: 66px; } }
+}
+
+/* The first page: two gophers on one line, and a channel between them. They stand for goroutines, so they wear their colors. */
+@layer components {
+  .handoff { --g: 148px; --hoop: 34px; --col: 212px; --walk: 0.9s; container-type: inline-size; margin-top: clamp(20px, 3vw, 40px); }
+  .handoff-scene { position: relative; height: calc(var(--g) + 44px); border-bottom: 3px solid var(--color-rule); }
+  .actor, .cargo { position: absolute; left: 0; transition: transform var(--walk) cubic-bezier(0.45, 0.05, 0.4, 1), opacity 0.3s; }
+  .actor { bottom: -5px; width: var(--g); height: var(--g); cursor: pointer; transform: translateX(var(--from)); }
+  .actor[data-away] { cursor: default; transform: translateX(var(--to)); }
+  .handoff-scene { --home: calc((var(--col) - var(--g)) / 2); --meet: calc(50cqi - var(--hoop) / 2 - var(--g) - 2px); }
+  .actor[data-who="main"] { --from: var(--home); --to: var(--meet); }
+  .actor[data-who="worker"] { --from: calc(100cqi - var(--home) - var(--g)); --to: calc(100cqi - var(--meet) - var(--g)); }
+  .actor .gopher { width: 100%; }
+  .actor .eye { transform-box: fill-box; transform-origin: center; }
+  .waddle { height: 100%; transform-origin: 50% 100%; }
+  :is(.actor, .cargo)[data-state="running"] .waddle { animation: waddle calc(var(--walk) / 3) ease-in-out 3; }
+  .cargo[data-state="handing"] .waddle { animation: toss 0.65s ease-in-out; }
+  @keyframes toss { 50% { transform: translateY(calc(var(--g) * -0.21)); } }
+  @keyframes waddle { 25% { transform: translateY(-7px) rotate(-4deg); } 75% { transform: translateY(-7px) rotate(4deg); } }
+  /* The carrot is its own piece, because it goes from one gopher to the other. */
+  .cargo { bottom: calc(var(--g) * 0.02); width: calc(var(--g) * 0.36); height: calc(var(--g) * 0.36); pointer-events: none; transform: translateX(calc(var(--x) + var(--g) * 0.32)); }
+  .cargo[data-at="home"] { --x: calc(100cqi - var(--home) - var(--g)); }
+  .cargo[data-at="channel"] { --x: calc(100cqi - var(--meet) - var(--g)); }
+  .cargo[data-at="main"] { --x: var(--meet); transition-duration: 0.65s; }
+  /* The channel is a hoop: a carrot can go through it, but it can't stay there. */
+  .hoop { position: absolute; left: calc(50cqi - var(--hoop) / 2); bottom: 0; width: var(--hoop); height: calc(var(--g) * 0.68); overflow: visible; }
+  .hoop :is(ellipse, path) { fill: none; stroke: var(--color-chan); stroke-width: 4; stroke-linecap: round; transition: fill 0.3s; }
+  .hoop[data-open] ellipse { fill: color-mix(in oklab, var(--color-chan) 30%, transparent); }
+  .hoop text { font: 600 17px var(--font-mono); font-variant-ligatures: none; fill: var(--color-chan); }
+  .handoff [data-gone] { opacity: 0; visibility: hidden; }
+
+  .handoff-desk { display: grid; grid-template: "main say worker" 1fr "main next worker" auto / var(--col) minmax(0, 1fr) var(--col); gap: 14px clamp(24px, 6cqi, 88px); padding-top: 18px; }
+  .handoff-side { display: grid; align-content: start; gap: 8px; }
+  .handoff-side[data-who="main"] { grid-area: main; }
+  .handoff-side[data-who="worker"] { grid-area: worker; }
+  .handoff-line { padding: 5px 12px; border-left: 3px solid transparent; font-size: 16px; }
+  .handoff-line:is([data-state="running"], [data-state="handing"]) { border-color: var(--c); background: color-mix(in oklab, var(--c) 24%, transparent); }
+  .handoff-line:is([data-state="waiting"], [data-state="stuck"]) { border-color: var(--c); background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--c) 24%, transparent) 0 3px, transparent 3px 9px); }
+  .handoff-say { grid-area: say; display: grid; justify-items: center; text-align: center; }
+  .handoff-say > * { grid-area: 1 / 1; max-width: 34em; text-wrap: balance; }
+  .handoff-next { grid-area: next; display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 10px; min-height: 76px; text-align: center; }
+  /* Room for an error message on two lines. */
+  @container (max-width: 1000px) { .handoff-next { min-height: 98px; } }
+  @container (max-width: 760px) {
+    .handoff-desk { grid-template: "main worker" auto "say say" auto "next next" auto / minmax(0, 1fr) minmax(0, 1fr); gap: 16px 14px; }
+    .handoff-scene { --col: calc((100cqi - 14px) / 2); }
+    .handoff-line { padding-inline: 8px; font-size: 14px; }
+    .hoop text { font-size: 21px; }
+    .handoff-next { justify-content: start; }
+  }
+  @media (max-width: 480px) { .handoff { --g: 104px; --hoop: 26px; } }
 }
 
 /* A lesson in the table of contents. */

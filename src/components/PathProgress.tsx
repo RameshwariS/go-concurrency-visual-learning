@@ -17,7 +17,7 @@ export function PathProgress() {
       <Link href={next ? `/learn/${next.slug}/` : "/sandbox/"} className="btn btn-solid">
         {next ? `${started ? "Continue with" : "Start with"} ${next.title}` : "Write your own in the sandbox"}
       </Link>
-      {done === lessons.length && <Gopher mood="happy" className="-my-2 h-16" />}
+      {done === lessons.length && <Gopher mood="happy" carrot className="-my-2 h-16" />}
       <p className="text-mute" aria-live="polite">{done === lessons.length ? "You’ve done all 12 lessons." : done ? `${done} of ${lessons.length} done` : "Your progress is saved in this browser."}</p>
       {started && <Clear />}
     </div>

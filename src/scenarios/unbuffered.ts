@@ -1,10 +1,42 @@
-import type { Trail } from "@/sim";
+import { go, type Trail } from "@/sim";
+import { first } from "./plans";
 import type { Question, Scenario } from "./types";
 
 /** The goroutine that gets to the channel first either waits there or fills the buffer. */
 const firstToArrive = (t: Trail) => {
   const e = t.events.find((e) => e.type === "block" || e.type === "put");
   return e && "g" in e ? t.world.goroutines[e.g].name : "";
+};
+
+/** The program behind the two gophers of the first page. A test checks that they do what it does. */
+export const carrotProgram = (alone = false) => `
+func main() {
+	ch := make(chan string)
+${alone ? "" : `
+	go func() { // worker
+		ch <- "carrot"
+	}()
+`}
+	v := <-ch
+	fmt.Println("got a", v)
+}`;
+
+export const carrot: Scenario = {
+  id: "carrot",
+  title: "One carrot, two goroutines",
+  controls: [],
+  meets: true,
+  build: () => go(carrotProgram()),
+  plan: first("main"),
+  question: () => ({
+    id: "carrot-first", after: "spawn",
+    ask: "`main` is about to run `v := <-ch`, but the worker hasn’t sent the carrot yet. What will `main` do?",
+    options: [
+      { text: "Go on without a carrot", why: "It can’t. A receive on an open channel always waits until it gets a value." },
+      { text: "Wait until it gets one", why: "The channel is empty, so `main` sleeps until the worker sends something.", correct: true },
+      { text: "Stop with an error", why: "Not yet. The worker can still run, so the carrot can still come." },
+    ],
+  }),
 };
 
 export const handoff: Scenario = {
