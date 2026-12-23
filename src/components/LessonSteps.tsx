@@ -4,25 +4,23 @@ import Link from "next/link";
 import { lessons } from "@/content/lessons";
 import { isDone, useProgress } from "@/content/progress";
 
-/** One bar per lesson. Solid means done, and the wide one is this lesson. */
+/** One cell per lesson. The filled one is this lesson, and a bar under the number means done. */
 export function LessonSteps({ slug }: { slug: string }) {
   const progress = useProgress();
-  const at = lessons.findIndex((l) => l.slug === slug);
   return (
-    <div className="hidden items-center text-mute sm:flex">
-      <ol className="hidden md:flex">
+    <nav aria-label="All lessons" className="hidden lg:block">
+      <ol className="flex">
         {lessons.map((l, i) => {
           const done = isDone(progress[l.slug]);
           return (
             <li key={l.slug}>
-              <Link href={`/learn/${l.slug}/`} prefetch={false} title={l.title} aria-current={i === at ? "page" : undefined} aria-label={`Lesson ${i + 1}, ${l.title}${done ? ", done" : ""}`} className="group flex h-11 items-center px-[2px]">
-                <i className={`h-1.5 rounded-full group-hover:bg-chan ${i === at ? "w-9 bg-go" : `w-5 ${done ? "bg-mute" : "bg-line"}`}`} />
+              <Link href={`/learn/${l.slug}/`} prefetch={false} title={l.title} aria-current={l.slug === slug ? "page" : undefined} aria-label={`Lesson ${i + 1}, ${l.title}${done ? ", done" : ""}`} className="group flex h-11 items-center px-px">
+                <span className={`grid h-7 w-[30px] place-items-center border-b-3 pt-[3px] text-meta font-semibold tabular-nums group-hover:text-ink group-aria-[current]:bg-ink group-aria-[current]:text-bg ${done ? "border-mute text-ink" : "border-line text-mute"}`}>{i + 1}</span>
               </Link>
             </li>
           );
         })}
       </ol>
-      <span className="text-[14px] md:ml-3">{at + 1} of {lessons.length}</span>
-    </div>
+    </nav>
   );
 }

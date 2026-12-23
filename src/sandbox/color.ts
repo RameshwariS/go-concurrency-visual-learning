@@ -14,7 +14,7 @@ export function color(text: string, channels: string[]): CodeLines {
   for (const t of lex(text)) {
     if (t.t === "eof" || t.t === "nl") continue;
     add(text.slice(at, t.from), "plain");
-    const kind: TokenKind = t.t === "comment" ? "comment" : t.v === "chan" || t.v === "<-" || (t.t === "id" && channels.includes(t.v)) ? "channel" : t.t === "id" && (isKeyword(t.v) || BUILT_IN.has(t.v)) ? "quiet" : "plain";
+    const kind: TokenKind = t.t === "comment" ? "comment" : t.v === "chan" || t.v === "<-" || (t.t === "id" && channels.includes(t.v)) ? "channel" : t.t !== "id" ? "plain" : isKeyword(t.v) ? "word" : BUILT_IN.has(t.v) ? "quiet" : "plain";
     add(text.slice(t.from, t.to), kind);
     at = t.to;
   }

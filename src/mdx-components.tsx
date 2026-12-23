@@ -9,8 +9,7 @@ const components: MDXComponents = {
   Section,
   Simulation,
   code: Code,
-  ul: (props) => <ul className="border-t border-line text-[19px] leading-normal font-medium" {...props} />,
-  li: (props) => <li className="border-b border-line py-3.5" {...props} />,
+  ul: (props) => <ul className="list-disc space-y-2 pl-5 marker:text-mute" {...props} />,
   strong: (props) => <strong className="font-semibold" {...props} />,
 };
 

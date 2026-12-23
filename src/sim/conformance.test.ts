@@ -54,7 +54,9 @@ describe.skipIf(!go)(`matches real Go (${go ?? "not installed"})`, () => {
 
   const once = (bin: string, procs: number, endless: boolean) => new Promise<string>((resolve, reject) =>
     execFile(bin, { timeout: endless ? 1000 : 5000, env: { ...process.env, GOMAXPROCS: String(procs) } }, (err, stdout, stderr) => {
-      if (err?.killed) return endless ? resolve(JSON.stringify({ output: stdout.split("\n").filter(Boolean), end: "never ends", stuck: [] })) : reject(new Error("timed out"));
+      // Node also stops a program that prints more than 1 MB, and reports that differently from running out of time.
+      const cut = err?.killed || (err?.code as unknown) === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER";
+      if (cut) return endless ? resolve(JSON.stringify({ output: stdout.split("\n").filter(Boolean), end: "never ends", stuck: [] })) : reject(new Error("did not end by itself"));
       const line = stderr.split("\n").find((l) => /^(panic|fatal error):/.test(l)) ?? "";
       resolve(JSON.stringify({
         output: stdout.split("\n").filter(Boolean),

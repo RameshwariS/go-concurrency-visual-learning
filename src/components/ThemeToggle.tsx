@@ -21,7 +21,7 @@ export function ThemeToggle() {
         listeners.forEach((f) => f());
       }}
       aria-label={`Use the ${next} theme`}
-      className="-mr-2.5 grid size-11 place-items-center rounded-full text-mute hover:bg-stage hover:text-ink"
+      className="-mr-2.5 grid size-11 place-items-center rounded-ui text-mute hover:bg-stage hover:text-ink"
     >
       <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
         {theme === "dark"

@@ -1,21 +1,22 @@
 import type { Metadata, Viewport } from "next";
-import { Funnel_Display, Hanken_Grotesk, Red_Hat_Mono } from "next/font/google";
+import { Overpass, Overpass_Mono, Source_Serif_4 } from "next/font/google";
 import { themeScript } from "@/components/ThemeToggle";
 import { site } from "@/site";
 import "./globals.css";
 
-const display = Funnel_Display({ subsets: ["latin"], variable: "--font-funnel" });
-const body = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-hanken" });
-const mono = Red_Hat_Mono({ subsets: ["latin"], variable: "--font-redhat" });
+/** Three voices: the interface, explanations, and code. */
+const sans = Overpass({ subsets: ["latin"], variable: "--font-overpass" });
+const read = Source_Serif_4({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-source-serif" });
+const mono = Overpass_Mono({ subsets: ["latin"], variable: "--font-overpass-mono" });
 
 export const metadata: Metadata = { title: { default: site.name, template: `%s | ${site.name}` }, description: site.description };
-export const viewport: Viewport = { themeColor: "#0E1112", colorScheme: "dark light" };
+export const viewport: Viewport = { themeColor: "#17191a", colorScheme: "dark light" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable}`} suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
-      <body className="flex min-h-dvh flex-col">{children}</body>
+    <html lang="en" className={`${sans.variable} ${read.variable} ${mono.variable}`} suppressHydrationWarning>
+      {/* The script goes first in the body. In a <head> of our own, React sometimes rebuilt the whole page and lost the theme. */}
+      <body className="flex min-h-dvh flex-col"><script dangerouslySetInnerHTML={{ __html: themeScript }} />{children}</body>
     </html>
   );
 }

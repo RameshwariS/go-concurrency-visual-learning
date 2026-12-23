@@ -1,20 +1,21 @@
 import { createHighlighter, type ThemeRegistration } from "shiki";
 
-/** Code is colored by meaning. Keywords stay quiet, channels are cyan, and the player colors the running line. */
-export type TokenKind = "plain" | "quiet" | "channel" | "comment";
+/** Code is colored by meaning. Go's own words are bold, built-in names are quiet, channels are cyan, and the player colors the running line. */
+export type TokenKind = "plain" | "word" | "quiet" | "channel" | "comment";
 export type CodeToken = [text: string, kind: TokenKind];
 export type CodeLines = CodeToken[][];
 
-const KINDS: Record<string, TokenKind> = { "#000001": "quiet", "#000002": "channel", "#000003": "comment" };
+const KINDS: Record<string, TokenKind> = { "#000001": "quiet", "#000002": "channel", "#000003": "comment", "#000004": "word" };
 const theme: ThemeRegistration = {
   name: "meaning",
   type: "dark",
   colors: { "editor.foreground": "#000000", "editor.background": "#ffffff" },
   settings: [
     { settings: { foreground: "#000000" } },
-    { scope: ["keyword", "storage", "support.function.builtin", "entity.name.function.support.builtin"], settings: { foreground: "#000001" } },
+    { scope: ["keyword"], settings: { foreground: "#000004" } },
+    { scope: ["storage", "support.function.builtin", "entity.name.function.support.builtin"], settings: { foreground: "#000001" } },
+    { scope: ["keyword.operator"], settings: { foreground: "#000000" } },
     { scope: ["keyword.channel", "keyword.operator.channel"], settings: { foreground: "#000002" } },
-    { scope: ["keyword.operator.assignment", "keyword.operator.arithmetic"], settings: { foreground: "#000000" } },
     { scope: ["comment"], settings: { foreground: "#000003" } },
   ],
 };

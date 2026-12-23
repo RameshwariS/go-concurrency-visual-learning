@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Code } from "@/components/Code";
+import { highlight } from "@/components/highlight";
 import { LessonEnd } from "@/components/LessonEnd";
+import { LessonOutline } from "@/components/LessonOutline";
 import { LessonScope } from "@/components/LessonScope";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { TRY } from "@/content/anchor";
 import { lessons, pages, type LessonSlug } from "@/content/lessons";
+import { outline } from "@/content/outline";
 import { challengeFor } from "@/sandbox/challenges";
+import { go } from "@/sim";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -23,22 +29,31 @@ export default async function LessonPage({ params }: Props) {
   const { slug } = await params;
   const lesson = find(slug);
   if (!lesson) notFound();
-  const { id, name, goal } = challengeFor(slug)!;
+  const { id, name, goal, code } = challengeFor(slug)!;
   const { default: Lesson } = await pages[slug as LessonSlug]();
+  const stops = [...outline(slug as LessonSlug), TRY];
   return (
     <>
       <SiteHeader slug={slug} />
-      <main id="main" className="gutter">
-        <div className="grid items-end gap-x-10 gap-y-3 pt-[clamp(24px,2vw,30px)] pb-[clamp(18px,1.6vw,24px)] lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]">
-          <h1 className="font-display text-[clamp(34px,3.2vw,46px)] leading-[1.02] font-semibold tracking-[-0.015em] text-balance">{lesson.title}</h1>
-          <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1">
-            <p className="max-w-[52ch] text-[18px] leading-normal text-mute text-pretty">{lesson.lead}</p>
-            <a href="#watch" className="flex min-h-11 items-center font-semibold underline underline-offset-4 hover:text-chan">Go to the first simulation</a>
-          </div>
+      <main id="main" className="gutter lesson">
+        <nav aria-label="In this lesson" className="lesson-rail">
+          <p className="mb-2.5 font-bold">In this lesson</p>
+          <LessonOutline slug={slug} stops={stops} />
+        </nav>
+        <div className="lesson-main">
+          <h1 className="h1">{lesson.title}</h1>
+          <p className="read mt-3">{lesson.lead}</p>
+          <p className="mt-1"><a href="#watch" className="link inline-flex min-h-11 items-center">Go to the first simulation</a></p>
+          <details className="lesson-menu group mt-2 rounded-ui border border-line">
+            <summary className="flex min-h-12 cursor-pointer items-center gap-2.5 px-4 font-bold hover:bg-stage">
+              <svg viewBox="0 0 12 12" className="size-2.5 flex-none fill-current group-open:rotate-90" aria-hidden="true"><path d="M3 1l7 5l-7 5z" /></svg>
+              In this lesson
+            </summary>
+            <nav aria-label="In this lesson" className="px-4 pt-1 pb-4"><LessonOutline slug={slug} stops={stops} /></nav>
+          </details>
+          <LessonScope slug={slug}><div className="lesson-body mt-3 border-t border-line"><Lesson /></div></LessonScope>
+          <LessonEnd slug={slug} challenge={{ id, name, goal }}><Code lines={await highlight(code, go(code).channelNames)} numbers /></LessonEnd>
         </div>
-        <hr className="border-line" />
-        <LessonScope slug={slug}><Lesson /></LessonScope>
-        <LessonEnd slug={slug} challenge={{ id, name, goal }} />
       </main>
       <SiteFooter />
     </>

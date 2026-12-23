@@ -1,7 +1,7 @@
 import type { Snapshot } from "@/sim";
 import { Rich } from "./Rich";
 import type { Session } from "./session";
-import { hue, SHAPES } from "./shapes";
+import { hue, Mark } from "./shapes";
 
 /** What a step is about: who does it and on which line, what happens, and the rule behind it. */
 export function Caption({ session, snap }: { session: Session; snap: Snapshot }) {
@@ -12,11 +12,11 @@ export function Caption({ session, snap }: { session: Session; snap: Snapshot })
   const color = actor && session.scene.lanes.find((l) => l.goroutine === actor.name)!.color;
   return (
     <div>
-      <p className="flex h-6 items-center gap-2.5 text-[15px]" style={color === undefined ? undefined : hue(color)}>
+      <p className="flex h-6 items-center gap-2 text-ui" style={color === undefined ? undefined : hue(color)}>
         {actor && color !== undefined ? (
           <>
-            <svg viewBox="-7 -7 14 14" className="size-3 flex-none" aria-hidden="true"><path d={SHAPES[color]} fill="var(--c)" /></svg>
-            <span className="font-semibold text-(--c)">{actor.name}</span>
+            <Mark of={color} />
+            <span className="font-bold text-(--c)">{actor.name}</span>
             <code className="truncate text-mute">{line}</code>
           </>
         ) : <span className="font-semibold text-mute">{e.type === "tick" ? "Time passes" : "The whole program"}</span>}
@@ -26,11 +26,12 @@ export function Caption({ session, snap }: { session: Session; snap: Snapshot })
   );
 }
 
-function Words({ say, why }: { say: string; why: string }) {
+/** What happened, and below it the rule in the voice of an explanation. */
+export function Words({ say, why }: { say: string; why: string }) {
   return (
     <>
-      <p className="mt-1 max-w-[38em] font-display text-[clamp(19px,1.95cqi,22px)] leading-[1.32] font-medium text-pretty"><Rich>{say}</Rich></p>
-      {why && <p className="mt-2 max-w-[62ch] border-l-3 border-line pl-3 text-[16px] leading-[1.45] text-mute text-pretty"><Rich>{why}</Rich></p>}
+      <p className="mt-1 max-w-[62ch] text-h3 font-semibold text-pretty"><Rich>{say}</Rich></p>
+      {why && <p className="mt-2 read-note text-mute"><Rich>{why}</Rich></p>}
     </>
   );
 }

@@ -1,8 +1,10 @@
 import type { Params, Question, Scenario, Scene } from "@/scenarios/types";
 import { explore, findCycle, run as simulate, sourceOf, waitGraph, type Program, type Run, type Source, type WaitEdge } from "@/sim";
+import type { Asked } from "./Ask";
 import { geometry, layout } from "./layout";
 import { narrate } from "./narrate";
 import { ruleOf, rules, type Rule } from "./rules";
+import { signals } from "./signals";
 
 /** Everything a player needs to show one program under one ordering. */
 export interface Session {
@@ -38,21 +40,21 @@ export const paramKey = (p: Params) => Object.entries(p).map(([k, v]) => `${k}=$
 
 export const usesTime = (run: Run) => run.snapshots.some((x) => x.now > 0 || x.timers.length > 0);
 
-/** Two stage heights and the number of timeline rows. */
-export interface Size { wide: number; tight: number; rows: number; /** The longest captions, on a wide and on a narrow screen. */ texts: { say: string; why: string }[] }
+/** Two stage heights, and how many goroutines and shared things the timeline has rows for. */
+export interface Size { wide: number; tight: number; rows: number; signals: number; /** The longest captions, on a wide and on a narrow screen. */ texts: { say: string; why: string }[]; /** Every question that can come up. */ asks: Asked[] }
 
 /** Sizes that fit every setting and run, so switching never moves the page. */
 export function heights(sessions: Session[]): Size {
   const size = (tight: boolean) => Math.max(...sessions.map((x) => geometry(x.scene, Object.fromEntries(Object.values(x.run.snapshots.at(-1)!.channels).map((c) => [c.name, c.cap])), tight).height));
-  return { wide: size(false), tight: size(true), rows: Math.max(2, ...sessions.map((x) => x.scene.lanes.length)), texts: longest(sessions) };
+  return { wide: size(false), tight: size(true), rows: Math.max(2, ...sessions.map((x) => x.scene.lanes.length)), signals: Math.max(...sessions.map((x) => signals(x).length)), texts: longest(sessions), asks: [...new Map(sessions.flatMap(({ question: q }) => (q ? [[q.ask, { ask: q.ask, options: q.options.map((o) => o.text) }] as const] : []))).values()] };
 }
 
-/** Counts lines at two widths. Two candidates for each make up for words that wrap early. */
+/** Counts lines at two widths. Several candidates for each make up for words that wrap early. */
 function longest(sessions: Session[]) {
   const all = [...new Map(sessions.flatMap((x) => x.says.map((say, i) => [say + x.whys[i], { say, why: x.whys[i] }] as const))).values()];
-  const tall = (say: number, why: number) => (t: { say: string; why: string }) => Math.ceil(t.say.length / say) * 28 + (t.why ? Math.ceil(t.why.length / why) * 23 + 8 : 0);
-  const top = (by: (t: { say: string; why: string }) => number) => [...all].sort((a, b) => by(b) - by(a) || b.say.length - a.say.length).slice(0, 2);
-  return [...new Set([...top(tall(66, 88)), ...top(tall(34, 40))])];
+  const tall = (say: number, why: number) => (t: { say: string; why: string }) => Math.ceil(t.say.length / say) * 26 + (t.why ? Math.ceil(t.why.length / why) * 26 + 8 : 0);
+  const top = (by: (t: { say: string; why: string }) => number) => [...all].sort((a, b) => by(b) - by(a) || b.say.length - a.say.length).slice(0, 3);
+  return [...new Set([...top(tall(62, 68)), ...top(tall(33, 43)), ...top(tall(30, 39))])];
 }
 
 /** The rule behind each step, the first time it comes up. */

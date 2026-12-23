@@ -18,25 +18,24 @@ export default function SandboxPage() {
     <>
       <SiteHeader page="sandbox" />
       <main id="main" className="gutter">
-        <div className="grid items-end gap-x-10 gap-y-3 pt-[clamp(24px,2vw,30px)] pb-[clamp(18px,1.6vw,24px)] lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]">
-          <h1 className="font-display text-[clamp(34px,3.2vw,46px)] leading-[1.02] font-semibold tracking-[-0.015em]">Sandbox</h1>
-          <p className="max-w-[64ch] text-[18px] leading-normal text-mute text-pretty">Write a small program, or fix one from the <a href="#challenges" className="text-ink underline decoration-line underline-offset-4 hover:decoration-chan">challenges</a>. You decide who runs next, and every choice you get is one that Go could make too.</p>
+        <div className="flex flex-wrap items-baseline gap-x-10 gap-y-2 pt-5 pb-4">
+          <h1 className="h1">Sandbox</h1>
+          <p className="read-note max-w-[80ch] flex-1 basis-[22rem]">Write a small program, or fix one from the <a href="#challenges" className="link">challenges</a>. You decide who runs next, and every choice you get is one that Go could make too.</p>
         </div>
-        <Sandbox />
-        <section className="grid gap-x-10 gap-y-5 border-t border-line py-[clamp(30px,3.4vw,50px)] lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]">
-          <div>
-            <h2 className="max-w-[17ch] font-display text-[clamp(26px,2.7vw,36px)] leading-[1.08] font-semibold tracking-[-0.01em] text-balance">What you can use</h2>
-            <p className="mt-3 max-w-[38ch] text-mute text-pretty">The sandbox understands the part of Go that these lessons are about. If it doesn’t know something, it tells you which line, and what you could use instead.</p>
-          </div>
-          <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
-            {known.map(([name, items]) => (
-              <div key={name} className="contents">
-                <dt className="font-semibold max-sm:-mb-3">{name}</dt>
-                <dd className="flex flex-wrap gap-x-5 gap-y-1 text-mute">{items.map((i) => (/[(.<+]|^select$|^defer$|^for v/.test(i) ? <code key={i}>{i}</code> : <span key={i}>{i}</span>))}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+        <Sandbox>
+          <section>
+            <h2 className="h2">What you can use</h2>
+            <p className="read-note mt-3">The sandbox understands the part of Go that these lessons are about. If it doesn’t know something, it tells you which line, and what you could use instead.</p>
+            <dl className="mt-4 grid border-b border-line sm:grid-cols-[9.5rem_minmax(0,1fr)]">
+              {known.map(([name, items]) => (
+                <div key={name} className="contents">
+                  <dt className="border-t border-line pt-2.5 font-bold sm:pb-2.5">{name}</dt>
+                  <dd className="flex flex-wrap gap-x-5 gap-y-1 border-line pb-2.5 text-mute sm:border-t sm:pt-2.5">{items.map((i) => (/[(.<+]|^select$|^defer$|^for v/.test(i) ? <code key={i}>{i}</code> : <span key={i}>{i}</span>))}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        </Sandbox>
       </main>
       <SiteFooter />
     </>

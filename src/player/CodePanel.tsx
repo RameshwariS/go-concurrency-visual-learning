@@ -4,6 +4,7 @@ import { TOKEN } from "@/components/tokens";
 import type { Snapshot } from "@/sim";
 import type { Session } from "./session";
 import { hue, SHAPES } from "./shapes";
+import { actors } from "./signals";
 
 /**
  * The program, with a marker on the line each goroutine has reached. `rows` is the longest version, so switching never moves the page.
@@ -11,8 +12,7 @@ import { hue, SHAPES } from "./shapes";
  */
 export function CodePanel({ lines, rows, scrolls, session, snap, wrong, children }: { lines: CodeLines; rows: number; /** Some version has a long line. Leaves room for a scrollbar in all of them. */ scrolls?: boolean; session: Session; snap: Snapshot | null; wrong?: number; children?: React.ReactNode }) {
   const e = snap?.event ?? { type: "start" as const, g: -1 };
-  const acting = new Set("g" in e ? [e.g] : []);
-  if (e.type === "meet" || e.type === "pass") { acting.add(e.from); acting.add(e.to); }
+  const acting = new Set(snap ? actors(e) : []);
 
   // Several goroutines can run the same line at once.
   const marks = new Map<number, { color: number; acting: boolean; blocked: boolean }[]>();
@@ -40,7 +40,7 @@ export function CodePanel({ lines, rows, scrolls, session, snap, wrong, children
   const share = Math.min(3, Math.max(...blocks.map((b) => blocks.filter((o) => o === b).length)));
 
   return (
-    <div ref={box} className="player-code overflow-x-auto font-mono text-[15px] font-medium [font-variant-ligatures:none] @max-[560px]:text-[14px]" data-long={rows > 14 || undefined} style={{ "--rows": rows, "--marks": `${6 + share * 14}px`, "--bar": scrolls ? "15px" : "0px" } as React.CSSProperties} data-edit={children ? true : undefined} {...(children ? {} : { tabIndex: 0, role: "region", "aria-label": "Go code" })}>
+    <div ref={box} className="player-code overflow-x-auto font-mono font-medium [font-variant-ligatures:none]" data-long={rows > 14 || undefined} style={{ "--rows": rows, "--marks": `${6 + share * 14}px`, "--bar": scrolls ? "15px" : "0px" } as React.CSSProperties} data-edit={children ? true : undefined} {...(children ? {} : { tabIndex: 0, role: "region", "aria-label": "Go code" })}>
       <div className="relative min-w-max">
       {/* One bar per goroutine. It slides along as the goroutine moves from line to line. */}
       {snap?.goroutines.map((g) => {
@@ -49,7 +49,7 @@ export function CodePanel({ lines, rows, scrolls, session, snap, wrong, children
         const color = session.scene.lanes.find((l) => l.goroutine === g.name)!.color;
         const here = marks.get(line);
         const top = here?.find((m) => m.acting) ?? here?.[0];
-        return <div key={g.id} className="code-bar" aria-hidden="true" data-on={top?.color === color ? (top.acting ? "acting" : "waiting") : undefined} style={{ ...hue(color), transform: `translateY(${(line - 1) * 100}%)` }} />;
+        return <div key={g.id} className="code-bar" aria-hidden="true" data-on={top?.color === color ? (top.acting ? "acting" : "waiting") : undefined} data-blocked={(top?.color === color && top.blocked) || undefined} style={{ ...hue(color), transform: `translateY(${(line - 1) * 100}%)` }} />;
       })}
       {lines.map((tokens, i) => {
         const here = marks.get(i + 1);
@@ -57,7 +57,7 @@ export function CodePanel({ lines, rows, scrolls, session, snap, wrong, children
         return (
           <div key={i} className="code-line relative grid min-w-max grid-cols-[42px_var(--marks)_1fr] pr-4 whitespace-pre [tab-size:3] @max-[560px]:grid-cols-[34px_var(--marks)_1fr]"
             style={mark && hue(mark.color)} data-on={mark ? (mark.acting ? "acting" : "waiting") : undefined} data-wrong={wrong === i + 1 || undefined}>
-            <span className="pr-2.5 text-right text-[13px] text-mute" aria-hidden="true">{i + 1}</span>
+            <span className="pr-2.5 text-right text-[0.92em] font-normal text-mute" aria-hidden="true">{i + 1}</span>
             <span className="flex gap-0.5 pl-0.5" aria-hidden="true">
               {here?.slice(0, 3).map((m) => (
                 <svg key={m.color} viewBox="-7 -7 14 14" className="h-[1lh] w-3 flex-none overflow-visible" style={hue(m.color)}>
