@@ -5,9 +5,10 @@ import { lessons, parts } from "@/content/lessons";
 import { isDone, nextLesson, useProgress } from "@/content/progress";
 import { challenges } from "@/sandbox/challenges";
 import { useSolved } from "@/sandbox/solved";
+import { Gopher } from "./Gopher";
 import { Tick } from "./Tick";
 
-/** Every lesson in its part of the path, with what you have done so far. */
+/** Every lesson in its part of the path, with what you have done so far. The gopher stands at the one where you go on. */
 export function LessonTable({ level, traces }: { level: 2 | 3; traces: Record<string, React.ReactNode> }) {
   const progress = useProgress();
   const solved = useSolved();
@@ -33,7 +34,7 @@ export function LessonTable({ level, traces }: { level: 2 | 3; traces: Record<st
                 </span>
                 {traces[l.slug]}
                 <span className="lesson-state">
-                  {state && <span className="flex items-center gap-2 font-semibold">{done && <Tick done />}{state}</span>}
+                  {state && <span className="flex items-center gap-2 font-semibold max-[900px]:flex-col max-[900px]:items-end max-[900px]:gap-0">{done ? <Tick done /> : l === next && <Gopher className="-my-1 h-12 max-[900px]:my-0 max-[900px]:h-11" />}{state}</span>}
                   {won && <span className="text-meta text-mute">Challenge solved</span>}
                 </span>
               </Link>

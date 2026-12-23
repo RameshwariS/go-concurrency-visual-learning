@@ -55,3 +55,7 @@ Without Go, those tests are skipped. `npm run typecheck` checks the types.
 ## Add a challenge
 
 Challenges live in `src/sandbox/challenges.ts`. Each one has a goal, a program with a problem, a hint and an answer. The tests make sure that the first version fails and that the answer works in every order.
+
+## Credits
+
+The gopher on the site is based on the [Go gopher](https://go.dev/blog/gopher) by Renée French, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

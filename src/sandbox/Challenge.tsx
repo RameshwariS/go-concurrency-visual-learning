@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { lessons } from "@/content/lessons";
 import type { Session } from "@/player/session";
+import { Gopher } from "@/components/Gopher";
 import { Tick } from "@/components/Tick";
 import { Rich } from "@/player/Rich";
 import { challenges, judge, type Challenge as Task } from "./challenges";
 import type { Survey } from "./open";
 import { solve, useSolved } from "./solved";
-
 
 /** The goal of the open challenge, and how close the program is to it. */
 export function Challenge({ challenge: c, session, text, survey, shown, off, onWatch, onSwap, onTake }: {
@@ -26,9 +26,13 @@ export function Challenge({ challenge: c, session, text, survey, shown, off, onW
   useEffect(() => { if (earned) solve(c.id); }, [earned, c.id]);
   return (
     <section aria-label="Challenge" className="sandbox-goal">
-      <div>
-        <h2 className="h3">{c.name}</h2>
-        <p className="mt-0.5 text-mute">Challenge {at + 1} of {challenges.length}, for the lesson <Link href={`/learn/${c.lesson}/`} prefetch={false} className="link">{lesson.title}</Link></p>
+      <div className="flex items-center gap-4">
+        {/* Stripes while every order is being tried, and a hop when it works. */}
+        <Gopher mood={earned ? "happy" : verdict?.done ? "calm" : verdict ? "asking" : off ? "unsure" : "waiting"} className="h-16" />
+        <div>
+          <h2 className="h3">{c.name}</h2>
+          <p className="mt-0.5 text-mute">Challenge {at + 1} of {challenges.length}, for the lesson <Link href={`/learn/${c.lesson}/`} prefetch={false} className="link">{lesson.title}</Link></p>
+        </div>
       </div>
       <div className="task min-w-0">
         <p className="read-note"><Rich>{c.goal}</Rich></p>

@@ -8,7 +8,9 @@
   2. Stripes mean waiting. The lane, the line of code and the timeline all use the same ones.
   3. Three voices: Overpass (drawn from highway signs) for the interface, Source Serif for explanations,
      and Overpass Mono for code.
-  4. One corner radius (`ui`), a 4px spacing grid, and the seven text sizes below.
+  4. The gopher is the only other thing with a color. It has a task wherever it stands: it asks, warns, marks
+     your place or shows how you are doing. It never appears just to fill a corner.
+  5. One corner radius (`ui`), a 4px spacing grid, and the seven text sizes below.
 */
 
 /* light-dark() picks a side from color-scheme, so each token holds both themes.
@@ -109,7 +111,7 @@
   }
   .player-bar { grid-area: bar; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; min-height: 48px; padding: 6px 20px; border-bottom: 1px solid var(--color-line); }
   .player-side { grid-area: code; display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--color-line); }
-  .player-ask { grid-area: say; z-index: 3; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 14px 28px; border-top: 3px solid var(--color-ink); background: var(--color-raise); }
+  .player-ask { grid-area: say; position: relative; z-index: 3; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 14px 28px; border-top: 3px solid var(--color-ink); background: var(--color-raise); }
   /* In the sandbox, the choice of who runs next comes right below the picture. */
   .sandbox-grid { grid-template-areas: "bar bar" "goal goal" "code stage" "code next" "code say" "ctl ctl" "trace trace"; grid-template-rows: auto auto 1fr auto auto auto auto; }
   @container (max-width: 900px) {
@@ -251,9 +253,54 @@
   .stage-svg .signal-held + .signal-text { fill: var(--color-on); }
 }
 
+/* The gopher. Its colors are the same in both themes, and its outline is a deep blue instead of black. */
+@layer components {
+  .gopher { --fur: #92dbf0; --deep: #ef9db4; --line: #1f4f66; --tan: #f7ddb5; --belly: #c4eefa; overflow: visible; }
+  .gopher :is(path, circle, ellipse) { stroke: var(--line); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+  .gopher .fur { fill: var(--fur); }
+  .gopher .deep { fill: var(--deep); stroke: none; }
+  .gopher .belly { fill: var(--belly); stroke: none; }
+  .gopher .tan { fill: var(--tan); }
+  .gopher :is(.eye, .tooth), .bubble-of :is(path, circle) { fill: #fff; }
+  .gopher .tooth { stroke-width: 2.2; }
+  .gopher .ink { fill: none; }
+  .gopher .lash { fill: none; stroke: #15303f; stroke-width: 4; }
+  .gopher .swirl { fill: none; stroke: #15303f; stroke-width: 2.8; }
+  .gopher .dot { fill: #15303f; stroke: none; }
+  .gopher .shine { fill: #fff; stroke: none; }
+  .gopher .blush { fill: #f79ab4; stroke: none; opacity: 0.75; }
+  .gopher .mouth { fill: #8c2f45; }
+  .gopher .tongue { fill: #f7879f; stroke: none; }
+  .gopher .drop { fill: #fff; stroke-width: 2.4; }
+  .gopher .heart { fill: #f4708f; stroke-width: 2.6; }
+  .gopher .z { fill: none; stroke: var(--color-mute); stroke-width: 3.4; }
+  .gopher .cap-light { fill: #fff; }
+  .gopher .cap-dark { fill: #f4708f; }
+  .gopher .arm path { fill: none; stroke-width: 14; }
+  .gopher .arm path + path { stroke: var(--fur); stroke-width: 8.5; }
+  .gopher .hair path { fill: none; stroke-width: 7; }
+  .gopher .hair path + path { stroke: var(--fur); stroke-width: 3; }
+  .gopher .pupil { transition: transform 0.3s; }
+  .gopher-body { transform-box: view-box; transform-origin: 60px 100px; transition: transform 0.4s cubic-bezier(0.4, 0, 0.4, 1.4); }
+  .gopher[data-mood="asking"] .gopher-body { transform: rotate(-4deg); }
+  .gopher[data-mood="unsure"] .gopher-body { transform: rotate(4deg); }
+  .gopher[data-mood="stuck"] .gopher-body { transform: rotate(-9deg) scale(1.06, 0.88); }
+  .gopher[data-mood="happy"] .gopher-body { animation: hop 0.5s ease-out 2; }
+  @keyframes hop { 40% { transform: translateY(-9px) scale(0.97, 1.04); } }
+
+  /* It asks the questions. On phones it stands in the free corner below them. */
+  .player-ask .gopher { height: 68px; }
+  @container (max-width: 560px) { .player-ask .gopher { position: absolute; right: 12px; bottom: 0; height: 54px; } }
+  /* On the first page it looks over the edge of the figure, beside the buttons where there is room. */
+  .onlooker { position: relative; z-index: 1; display: flex; align-items: end; justify-content: end; gap: 14px; padding-right: 20px; pointer-events: none; }
+  .onlooker > .gopher { height: 82px; }
+  @media (min-width: 1024px) { .onlooker { margin-top: -82px; } }
+  @media (max-width: 1023px) { .onlooker { margin-top: -8px; } .onlooker > .gopher { height: 66px; } }
+}
+
 /* A lesson in the table of contents. */
 @layer components {
-  .lesson-row { display: grid; grid-template-columns: 2rem minmax(0, 7fr) minmax(0, 10fr) 9rem; align-items: center; column-gap: 28px; padding: 12px 0; }
+  .lesson-row { display: grid; grid-template-columns: 2rem minmax(0, 7fr) minmax(0, 10fr) 11rem; align-items: center; column-gap: 28px; padding: 12px 0; }
   .lesson-row:hover { background: var(--color-stage); box-shadow: -12px 0 0 var(--color-stage), 12px 0 0 var(--color-stage); }
   /* Lifts the number by half of the second line, next to the title. */
   .lesson-row > :first-child { padding-bottom: 24px; }
@@ -289,7 +336,8 @@
   .sec > .read > * + * { margin-top: 1em; }
   .sim { margin-block: 20px 28px; scroll-margin-top: 12px; }
   /* Where things go wrong: a red rule, like the bar that ends a stuck lane. */
-  .sec[data-kind="mistake"] { margin-top: 28px; padding-top: 24px; border-top: 3px solid var(--color-fault); }
+  .sec[data-kind="mistake"] { position: relative; margin-top: 40px; padding-top: 24px; border-top: 3px solid var(--color-fault); }
+  .sec[data-kind="mistake"] > .gopher { position: absolute; right: 12px; bottom: calc(100% + 2px); height: 56px; }
   .sec[data-kind="recap"] { margin-block: 28px; padding: 24px 28px 28px; background: var(--color-stage); border-radius: var(--radius-ui); }
   @container (min-width: 700px) { .sec[data-kind="recap"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); column-gap: 32px; } .sec[data-kind="recap"] > .read { margin-top: 0; } }
   @container (max-width: 560px) { .sec[data-kind="recap"] { padding-inline: 18px; } }

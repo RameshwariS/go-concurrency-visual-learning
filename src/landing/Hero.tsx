@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { createStore } from "zustand/vanilla";
 import { useStore } from "zustand";
+import { Gopher } from "@/components/Gopher";
 import type { CodeLines } from "@/components/highlight";
 import { Caption, CaptionRoom } from "@/player/Caption";
 import { CodePanel } from "@/player/CodePanel";
+import { moodOf } from "@/player/mood";
 import { heights, type Session } from "@/player/session";
 import { Stage } from "@/player/Stage";
 import { Trace } from "@/player/Trace";
@@ -58,31 +60,37 @@ export function Hero({ code }: { /** The program of each scene, colored at build
 
   const toggle = () => (playing ? s.pause() : s.play());
   return (
-    <div className="player hero-figure" role="group" aria-label="Three short programs">
-      <div className="player-grid">
-        <div className="flex border-b border-line [grid-area:bar]" role="group" aria-label="Programs">
-          {scenes.map(({ name }, i) => (
-            <button key={name} type="button" aria-pressed={i === scene} onClick={() => s.open(i)} className="min-h-12 border-b-3 border-transparent px-5 pt-[3px] font-bold whitespace-nowrap text-mute hover:text-ink aria-pressed:border-ink aria-pressed:text-ink @max-[560px]:flex-1 @max-[560px]:px-2">{name}</button>
-          ))}
-        </div>
+    <>
+      <div className="onlooker">
+        <p className="pb-1.5 text-right text-meta text-mute lg:max-[1439px]:hidden">The gopher shows how{" "}<br />the program is doing.</p>
+        <Gopher mood={moodOf(session.run, snap)} peek className="" />
+      </div>
+      <div className="player hero-figure" role="group" aria-label="Three short programs">
+        <div className="player-grid">
+          <div className="flex border-b border-line [grid-area:bar]" role="group" aria-label="Programs">
+            {scenes.map(({ name }, i) => (
+              <button key={name} type="button" aria-pressed={i === scene} onClick={() => s.open(i)} className="min-h-12 border-b-3 border-transparent px-5 pt-[3px] font-bold whitespace-nowrap text-mute hover:text-ink aria-pressed:border-ink aria-pressed:text-ink @max-[560px]:flex-1 @max-[560px]:px-2">{name}</button>
+            ))}
+          </div>
 
-        <div ref={box} className="player-stage" style={{ "--wide": `${size.tight}px`, "--tight": `${size.tight}px` } as React.CSSProperties}>
-          <Stage session={{ ...session, params: { scene: String(scene) } }} snap={snap} speed={speed} tall={size.tight} />
-        </div>
+          <div ref={box} className="player-stage" style={{ "--wide": `${size.tight}px`, "--tight": `${size.tight}px` } as React.CSSProperties}>
+            <Stage session={{ ...session, params: { scene: String(scene) } }} snap={snap} speed={speed} tall={size.tight} />
+          </div>
 
-        <div className="player-say">
-          <CaptionRoom texts={size.texts} />
-          <Caption session={session} snap={snap} />
-        </div>
+          <div className="player-say">
+            <CaptionRoom texts={size.texts} />
+            <Caption session={session} snap={snap} />
+          </div>
 
-        <Transport name="hero" playing={playing} waiting={false} index={index} count={snapshots.length} speed={speed} onStep={(by) => s.seek(index + by)} onToggle={toggle} onSpeed={s.setSpeed} />
-        <Trace session={session} size={size} index={index} last={snapshots.length - 1} speed={speed} playing={playing} onSeek={s.seek} onToggle={toggle} />
+          <Transport name="hero" playing={playing} waiting={false} index={index} count={snapshots.length} speed={speed} onStep={(by) => s.seek(index + by)} onToggle={toggle} onSpeed={s.setSpeed} />
+          <Trace session={session} size={size} index={index} last={snapshots.length - 1} speed={speed} playing={playing} onSeek={s.seek} onToggle={toggle} />
 
-        <div className="player-side">
-          <CodePanel key={scene} lines={code[scene]} rows={Math.max(...code.map((c) => c.length))} session={session} snap={snap} />
-          <Output session={session} snap={snap} />
+          <div className="player-side">
+            <CodePanel key={scene} lines={code[scene]} rows={Math.max(...code.map((c) => c.length))} session={session} snap={snap} />
+            <Output session={session} snap={snap} />
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }

@@ -1,4 +1,6 @@
+import { Gopher } from "@/components/Gopher";
 import type { Snapshot } from "@/sim";
+import { moodOf } from "./mood";
 import { Rich } from "./Rich";
 import type { Session } from "./session";
 import { hue, Mark } from "./shapes";
@@ -19,7 +21,7 @@ export function Caption({ session, snap }: { session: Session; snap: Snapshot })
             <span className="font-bold text-(--c)">{actor.name}</span>
             <code className="truncate text-mute">{line}</code>
           </>
-        ) : <span className="font-semibold text-mute">{e.type === "tick" ? "Time passes" : "The whole program"}</span>}
+        ) : <><Gopher mood={moodOf(session.run, snap)} className="-mt-2 h-8" /><span className="font-semibold text-mute">{e.type === "tick" ? "Time passes" : "The whole program"}</span></>}
       </p>
       <Words say={session.says[snap.index]} why={session.whys[snap.index]} />
     </div>

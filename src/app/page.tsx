@@ -30,7 +30,7 @@ export default async function Home() {
           <h2 className="h2">Guess first, then watch</h2>
           <div className="mt-3 mb-6 grid gap-x-14 gap-y-4 lg:grid-cols-2">
             <p className="read">Every lesson starts with something you know, like a mailbox or a shop with one line. Then you see the same idea in a short Go program. You can stop it, go back, and drag it to any moment. The line that’s running lights up in the code.</p>
-            <p className="read">Before the interesting part, you’re asked what you think will happen. Try it here. This program waits for two channels at once, and both have something ready. It takes less than a minute.</p>
+            <p className="read">Before the interesting part, the gopher asks what you think will happen. Try it here. This program waits for two channels at once, and both have something ready. It takes less than a minute.</p>
           </div>
           <Simulation id="tie" />
         </section>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { TRY } from "@/content/anchor";
 import { lessons } from "@/content/lessons";
 import { isDone, mark, useProgress } from "@/content/progress";
+import { Gopher } from "./Gopher";
 import { Rich } from "@/player/Rich";
 import { useSolved } from "@/sandbox/solved";
 
@@ -45,10 +46,13 @@ export function LessonEnd({ slug, challenge, children }: { slug: string; challen
           )}
           {before && <Link href={`/learn/${before.slug}/`} prefetch={false} className="link mt-2 inline-flex min-h-11 items-center text-mute">Back to {before.title}</Link>}
         </div>
-        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-          <div>
-            <p className="font-bold" aria-live="polite">{done ? "You’ve done this lesson" : entry?.seen.length ? `${entry.seen.length} of ${entry.of} simulations watched` : "Not finished yet"}</p>
-            <p className="mt-0.5 max-w-[40ch] text-mute text-pretty">{done ? "It’s ticked off on your path." : "Watch every simulation to the end, or tick the lesson off yourself."}</p>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div className="flex items-center gap-4">
+            <Gopher mood={done ? "happy" : "calm"} className="h-16" />
+            <div>
+              <p className="font-bold" aria-live="polite">{done ? "You’ve done this lesson" : entry?.seen.length ? `${entry.seen.length} of ${entry.of} simulations watched` : "Not finished yet"}</p>
+              <p className="mt-0.5 max-w-[40ch] text-mute text-pretty">{done ? "It’s ticked off on your path." : "Watch every simulation to the end, or tick the lesson off yourself."}</p>
+            </div>
           </div>
           <button type="button" onClick={() => mark(slug, !done)} className="btn btn-line">{done ? "Mark as not done" : "Mark as done"}</button>
         </div>
