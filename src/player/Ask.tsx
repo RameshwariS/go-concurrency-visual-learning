@@ -38,7 +38,7 @@ function Form({ ask, options, onAnswer, onReveal }: Asked & { onAnswer?: (i: num
         <div className="flex-none self-start @max-[560px]:hidden">{skip}</div>
       </div>
       <div className="grid grid-cols-3 gap-2 @max-[560px]:grid-cols-1">
-        {options.map((text, i) => <button key={text} type="button" onClick={() => onAnswer?.(i)} className="btn btn-line justify-start text-left">{text}</button>)}
+        {options.map((text, i) => <button key={text} type="button" onClick={() => onAnswer?.(i)} className="btn btn-line justify-start rounded-[20px] text-left">{text}</button>)}
       </div>
       <div className="@min-[561px]:hidden">{skip}</div>
     </>

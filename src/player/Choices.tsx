@@ -5,7 +5,7 @@ export function Choices({ name, legend, hideLegend, options, value, onChange }: 
   return (
     <fieldset className="min-w-0">
       <legend className={hideLegend ? "sr-only" : "pb-1.5 text-meta text-mute"}>{legend}</legend>
-      <div className="flex divide-x divide-rule rounded-ui border border-rule">
+      <div className="flex divide-x divide-rule rounded-ui border border-rule [&>:first-child>span]:rounded-l-[7px] [&>:last-child>span]:rounded-r-[7px]">
         {options.map((o) => (
           <label key={o.value} className="relative flex min-w-min flex-auto">
             <input type="radio" name={name} value={o.value} checked={o.value === value} onChange={() => onChange(o.value)} aria-label={o.aria} className="peer absolute inset-0 size-full cursor-pointer opacity-0" />
