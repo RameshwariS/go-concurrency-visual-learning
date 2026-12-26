@@ -1,41 +1,50 @@
 @import "tailwindcss";
 
 /*
-  Go Lanes design system
+  Go Lanes design system: the tube post
+
+  The site is a post office, cut open. Every goroutine works on its own floor, and channels are brass tubes between them.
 
   1. Color belongs to the program. Goroutines are g1 to g6, channels are `chan`, and `fault` means that
-     something went wrong. Buttons, links and navigation are only ever ink on the page.
+     something went wrong. The building is `wall`, `roof` and `brass`, which no goroutine wears.
+     Buttons, links and navigation are only ever ink on the page.
   2. Stripes mean waiting. The lane, the line of code and the timeline all use the same ones.
-  3. Three voices: Overpass (drawn from highway signs) for the interface, Source Serif for explanations,
-     and Overpass Mono for code.
+  3. Three voices: Fredoka for headings, as round as the tubes, Figtree for everything you read, and IBM Plex Mono for code.
   4. The gopher and its carrot are the only other things with a color. It has a task wherever it stands: it asks,
      warns, marks your place or shows how you are doing. On the first page two of them are goroutines, and wear
      their colors. It never appears just to fill a corner.
-  5. One corner radius (`ui`), a 4px spacing grid, and the eight text sizes below.
+  5. At night everything is deep navy, with clear colors that are never neon.
+  6. One corner radius (`ui`), round buttons, a 4px spacing grid, and the eight text sizes below.
 */
 
 /* light-dark() picks a side from color-scheme, so each token holds both themes.
    `static` keeps every token, because goroutine colors are looked up by number at run time. */
 @theme static {
   --color-*: initial;
-  --color-bg: light-dark(#f6f7f5, #17191a);
-  --color-stage: light-dark(#ebeeeb, #1f2223);
-  --color-raise: light-dark(#fff, #1b1e1f);
-  --color-line: light-dark(#d3d8d4, #343939);
-  --color-rule: light-dark(#8d9692, #646d6b);
-  --color-ink: light-dark(#181b1a, #eceeea);
-  --color-mute: light-dark(#525b58, #a9b0ad);
-  --color-on: light-dark(#fff, #17191a);
-  --color-chan: light-dark(#006a87, #38c0e6);
-  --color-fault: light-dark(#bd1b1b, #ff6b61);
-  --color-g1: light-dark(#8f5400, #f0c541);
-  --color-g2: light-dark(#5b43c4, #ab97f7);
-  --color-g3: light-dark(#ad2766, #ef8fb6);
-  --color-g4: light-dark(#b23a10, #ee9350);
-  --color-g5: light-dark(#166b46, #6cc792);
-  --color-g6: light-dark(#5a5348, #c4bcae);
+  --color-bg: light-dark(#cfefed, #0a0e19);
+  --color-stage: light-dark(#fffdf7, #131929);
+  --color-raise: light-dark(#fff, #0f1421);
+  --color-line: light-dark(#b5d8d8, #212a3f);
+  --color-rule: light-dark(#6a8296, #66708a);
+  --color-ink: light-dark(#1d2145, #eceff6);
+  --color-mute: light-dark(#4c5478, #a7b0c6);
+  --color-on: light-dark(#fff, #0a0e19);
+  --color-chan: light-dark(#855600, #e8bf68);
+  --color-fault: light-dark(#c4203b, #f57c71);
+  --color-g1: light-dark(#0b7078, #6cbfe6);
+  --color-g2: light-dark(#ae237a, #e48bb3);
+  --color-g3: light-dark(#6d3fc4, #ab9ff0);
+  --color-g4: light-dark(#2c7433, #84cb97);
+  --color-g5: light-dark(#ad430c, #e9a172);
+  --color-g6: light-dark(#56607a, #b0b8ca);
+  /* The building. `glass` is what you see through a tube, and `lamp` is a lit window. */
+  --color-wall: light-dark(#1f55b0, #35487a);
+  --color-roof: light-dark(#173f86, #25335a);
+  --color-brass: light-dark(#e8b04a, #cfa34e);
+  --color-lamp: light-dark(#ffe59a, #f3d28a);
+  --color-glass: light-dark(#ddf6f5, #1b2438);
 
-  --radius-ui: 4px;
+  --radius-ui: 8px;
 
   /* Labels and metadata, the interface, notes, explanations, three levels of headings, and the title of the first page. */
   --text-meta: 14px;
@@ -56,9 +65,9 @@
   --text-title--line-height: 1;
 }
 @theme inline {
-  --font-sans: var(--font-overpass), "Trebuchet MS", sans-serif;
-  --font-read: var(--font-source-serif), Georgia, serif;
-  --font-mono: var(--font-overpass-mono), ui-monospace, Menlo, monospace;
+  --font-sans: var(--font-figtree), "Trebuchet MS", sans-serif;
+  --font-head: var(--font-fredoka), var(--font-figtree), sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, Menlo, monospace;
 }
 
 @layer base {
@@ -67,7 +76,7 @@
   body { background: var(--color-bg); color: var(--color-ink); font: 15px/1.5 var(--font-sans); overflow-x: clip; }
   code, pre, samp { font-family: var(--font-mono); font-variant-ligatures: none; }
   code { font-size: 0.92em; font-weight: 500; overflow-wrap: anywhere; }
-  :is(h1, h2, h3, b, strong, .h3, .font-semibold) > code { font-weight: 650; }
+  :is(h1, h2, h3, b, strong, .h3, .font-semibold) > code { font-weight: 600; }
   /* Code must not push the lines of a sentence apart. */
   :is(p, li, h1, h2, h3) code { line-height: 1; }
   button { cursor: pointer; }
@@ -82,12 +91,12 @@
 }
 
 /* Headings. The size says what it is, so they need no color, rule or label. */
-@utility h1 { font-size: var(--text-h1); line-height: var(--text-h1--line-height); font-weight: 700; letter-spacing: -0.012em; text-wrap: balance; }
-@utility h2 { font-size: var(--text-h2); line-height: var(--text-h2--line-height); font-weight: 700; letter-spacing: -0.005em; text-wrap: balance; }
-@utility h3 { font-size: var(--text-h3); line-height: var(--text-h3--line-height); font-weight: 700; text-wrap: pretty; }
-/* Explanations: a book typeface at a comfortable line length. */
-@utility read { max-width: 66ch; font-family: var(--font-read); font-size: var(--text-read); line-height: var(--text-read--line-height); text-wrap: pretty; }
-@utility read-note { max-width: 62ch; font-family: var(--font-read); font-size: 17px; line-height: 1.5; text-wrap: pretty; }
+@utility h1 { font-family: var(--font-head); font-size: var(--text-h1); line-height: var(--text-h1--line-height); font-weight: 600; letter-spacing: -0.012em; text-wrap: balance; }
+@utility h2 { font-family: var(--font-head); font-size: var(--text-h2); line-height: var(--text-h2--line-height); font-weight: 600; letter-spacing: -0.005em; text-wrap: balance; }
+@utility h3 { font-family: var(--font-head); font-size: var(--text-h3); line-height: var(--text-h3--line-height); font-weight: 600; text-wrap: pretty; }
+/* Explanations, at a comfortable line length. */
+@utility read { max-width: 66ch; font-size: var(--text-read); line-height: var(--text-read--line-height); text-wrap: pretty; }
+@utility read-note { max-width: 62ch; font-size: 17px; line-height: 1.5; text-wrap: pretty; }
 
 /* The three things you can press. `btn` is the shape, and one of the other two says how much it matters. */
 @utility btn {
@@ -95,8 +104,8 @@
   border: 1px solid transparent; border-radius: var(--radius-ui); font-size: var(--text-ui); line-height: 1.25; font-weight: 600;
   &:disabled, &[aria-disabled="true"] { cursor: default; color: var(--color-mute); background: var(--color-line); border-color: transparent; }
 }
-@utility btn-solid { background: var(--color-ink); color: var(--color-bg); &:hover:not([aria-disabled="true"], :disabled) { background: color-mix(in oklab, var(--color-ink) 86%, var(--color-bg)); } }
-@utility btn-line { border-color: var(--color-rule); background: var(--color-raise); color: var(--color-ink); &:hover { border-color: var(--color-ink); } }
+@utility btn-solid { border-radius: 999px; background: var(--color-ink); color: var(--color-bg); &:hover:not([aria-disabled="true"], :disabled) { background: color-mix(in oklab, var(--color-ink) 86%, var(--color-bg)); } }
+@utility btn-line { border-radius: 999px; border-color: var(--color-rule); background: var(--color-raise); color: var(--color-ink); &:hover { border-color: var(--color-ink); } }
 /* A goroutine you can pick. It looks like the block on the stage, and gets the same ring. */
 @utility btn-lane { background: var(--c); color: var(--color-on); font-weight: 700; &:hover { box-shadow: 0 0 0 2px var(--color-stage), 0 0 0 4px var(--c); } }
 @utility field { min-width: 0; height: 44px; padding-inline: 12px; border: 1px solid var(--color-rule); border-radius: var(--radius-ui); background: var(--color-raise); font-weight: 600; &:hover { border-color: var(--color-ink); } }
@@ -128,7 +137,7 @@
   }
   .player-stage { grid-area: stage; position: relative; min-height: var(--wide); background: var(--color-stage); }
   .player-stage .stage-svg { position: absolute; inset: 0; }
-  .player-say { grid-area: say; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; min-height: 164px; padding: 4px 28px 20px; background: var(--color-stage); }
+  .player-say { grid-area: say; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; min-height: 164px; padding: 4px 28px 20px; background: var(--color-stage); border-top: 8px solid var(--color-wall); }
   .player-say > * { grid-area: 1 / 1; }
   .player-code { font-size: 15px; line-height: 26px; padding-block: 14px; box-sizing: content-box; min-height: calc(var(--rows) * 1lh + var(--bar, 0px)); }
   @container (max-width: 1120px) { .player-code { font-size: 14px; line-height: 24px; } }
@@ -136,11 +145,11 @@
   /* The sandbox: a see-through text field sits exactly on top of the colored lines. */
   .player-code[data-edit] { font-size: 15px; line-height: 25px; }
   .code-line[data-wrong] { background: color-mix(in oklab, var(--color-fault) 20%, transparent); }
-  .sandbox-grid .player-say { min-height: 140px; padding-top: 12px; }
+  .sandbox-grid .player-say { min-height: 140px; padding-top: 12px; border-top: 0; }
   .sandbox-goal { grid-area: goal; display: grid; align-items: start; gap: 10px 28px; padding: 14px 20px 16px; border-bottom: 1px solid var(--color-line); }
   @container (min-width: 901px) { .sandbox-goal { grid-template: auto 1fr / minmax(0, 11fr) minmax(0, 15fr); } .sandbox-goal > .task { grid-row: span 2; } }
   @container (max-width: 900px) { .sandbox-goal { padding-inline: 16px; } }
-  .sandbox-next { grid-area: next; display: grid; grid-template-columns: minmax(0, 1fr); place-content: center stretch; align-items: center; min-height: 104px; padding: 10px 28px; border-block: 1px solid var(--color-line); background: var(--color-stage); }
+  .sandbox-next { grid-area: next; display: grid; grid-template-columns: minmax(0, 1fr); place-content: center stretch; align-items: center; min-height: 104px; padding: 10px 28px; border-top: 8px solid var(--color-wall); border-bottom: 1px solid var(--color-line); background: var(--color-stage); }
   .sandbox-next > * { grid-area: 1 / 1; }
   @container (max-width: 900px) { .sandbox-next { min-height: 124px; padding-inline: 18px; } }
   @container (max-width: 560px) { .sandbox-next { min-height: 136px; } }
@@ -211,11 +220,18 @@
   .bubble text { fill: var(--color-ink); font-weight: 600; }
   .clock :is(circle, path) { fill: none; stroke: var(--color-mute); stroke-width: 2; stroke-linecap: round; }
   .arm { fill: color-mix(in oklab, var(--c) 16%, transparent); stroke: var(--c); stroke-width: 2; transition: fill 0.3s, stroke 0.3s; }
-  .gate { fill: var(--color-stage); stroke: var(--color-chan); stroke-width: 3; transition: fill 0.3s; }
-  .gate[data-state="closed"] { fill: color-mix(in oklab, var(--color-chan) 22%, var(--color-stage)); }
+  /* The building. */
+  .slab { fill: var(--color-wall); }
+  .plate { fill: var(--color-raise); stroke: var(--color-wall); stroke-width: 2; }
+  /* A channel is a glass tube with a brass collar at each end. */
+  .gate { fill: var(--color-glass); stroke: var(--color-chan); stroke-width: 3; transition: fill 0.3s; }
+  .collar, .stage-svg .box .clip { fill: var(--color-brass); stroke: var(--color-chan); stroke-width: 1.5; }
+  .stage-svg .box .spine { stroke: var(--color-rule); stroke-width: 2; }
+  .bands { fill: none; stroke: var(--color-on); stroke-width: 2; stroke-linecap: round; opacity: 0.5; }
+  .gate[data-state="closed"] { fill: color-mix(in oklab, var(--color-chan) 22%, var(--color-glass)); }
   .gate[data-state="nil"] { stroke-dasharray: 4 5; opacity: 0.7; }
   .shut { stroke: var(--color-chan); stroke-width: 5; stroke-linecap: round; transform-box: fill-box; transform-origin: center; animation: shut 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
-  @keyframes shut { from { transform: scaleY(0); } }
+  @keyframes shut { from { transform: translateY(-10px); opacity: 0; } }
   .box rect { fill: var(--color-raise); stroke: var(--color-rule); stroke-width: 2; transition: fill 0.3s, stroke 0.3s; }
   .box path { fill: none; stroke: var(--color-mute); stroke-width: 2.5; stroke-linecap: round; }
   .box .solid { fill: var(--color-mute); stroke: none; }
@@ -226,7 +242,7 @@
   .box[data-held] .solid { fill: var(--color-on); }
   .box[data-bad] rect { stroke: var(--color-fault); }
   .joined .arm { stroke: var(--color-chan); fill: color-mix(in oklab, var(--color-chan) 26%, transparent); }
-  .joined .gate { fill: color-mix(in oklab, var(--color-chan) 45%, var(--color-stage)); }
+  .joined .gate { fill: color-mix(in oklab, var(--color-chan) 45%, var(--color-glass)); }
 
   .code-bar { position: absolute; inset: 0 0 auto; height: 1lh; opacity: 0; background: color-mix(in oklab, var(--c) 12%, transparent); transition: transform 0.35s cubic-bezier(0.5, 0, 0.2, 1), opacity 0.2s; }
   .code-bar[data-on] { opacity: 1; }
@@ -235,8 +251,8 @@
   .output-line[data-new] { background: color-mix(in oklab, var(--c) 20%, transparent); }
   /* Quiet and channel text move toward full ink here, so they stay readable on the tint. */
   .code-line[data-on] > * {
-    --color-mute: color-mix(in oklab, light-dark(#525b58, #a9b0ad) 40%, var(--color-ink));
-    --color-chan: color-mix(in oklab, light-dark(#006a87, #38c0e6) 60%, var(--color-ink));
+    --color-mute: color-mix(in oklab, light-dark(#4c5478, #a7b0c6) 40%, var(--color-ink));
+    --color-chan: color-mix(in oklab, light-dark(#855600, #e8bf68) 60%, var(--color-ink));
   }
 
   .trace { grid-area: trace; position: relative; border-top: 1px solid var(--color-line); }
@@ -253,20 +269,20 @@
   .stage-svg .signal-held + .signal-text { fill: var(--color-on); }
 }
 
-/* The gopher. Its colors are the same in both themes, and its outline is a soft blue instead of black. */
+/* The gopher. Its outline is a soft blue instead of black, and at night its colors are only a touch softer. */
 @layer components {
-  .gopher { --fur: #8fdcf0; --line: #2f7391; --dark: #1d2f3a; --pink: #f9a3ba; overflow: visible; }
+  .gopher { --fur: light-dark(#8fdcf0, #8fd3f0); --line: light-dark(#2f7391, #2c6485); --dark: light-dark(#1d2f3a, #14202f); --pink: light-dark(#f9a3ba, #f59fb6); --tan: light-dark(#fbe3c0, #f7e0bb); --white: #fff; overflow: visible; }
   .gopher :is(path, circle, ellipse) { stroke: var(--line); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
   .gopher .fur { fill: var(--fur); }
-  .gopher .tan { fill: #fbe3c0; }
-  .gopher .belly { fill: #c9f1fa; stroke: none; }
+  .gopher .tan { fill: var(--tan); }
+  .gopher .belly { fill: light-dark(#c9f1fa, #d2f1fb); stroke: none; }
   .gopher .pink { fill: var(--pink); stroke: none; }
-  .gopher .white { fill: #fff; }
+  .gopher .white { fill: var(--white); }
   .gopher .eye :is(.white, .dot), .gopher .dot { stroke: none; }
   .gopher .dot { fill: var(--dark); }
   .gopher :is(.lash, .swirl, .line) { fill: none; stroke: var(--dark); }
   .gopher .lash { stroke-width: 4.5; }
-  .gopher .tooth { fill: #fff; stroke-width: 2; }
+  .gopher .tooth { fill: var(--white); stroke-width: 2; }
   .gopher .mouth { fill: #a13d57; stroke-width: 2.6; }
   .gopher .tongue { fill: #f58aa4; stroke: none; }
   .gopher .mark { fill: none; stroke: var(--color-ink); stroke-width: 5; }
@@ -281,21 +297,33 @@
   @keyframes hop { 40% { transform: translateY(-9px) scale(0.97, 1.04); } }
 
   .gopher .carrot path, .carrot path { stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
-  .gopher .carrot .leaf, .carrot .leaf { fill: #6fc27a; stroke: #2f7a48; }
-  .gopher .carrot .root, .carrot .root { fill: #ff9d4d; stroke: #b1571a; }
-  .gopher .carrot .line, .carrot .line { fill: none; stroke: #b1571a; }
+  .gopher .carrot .leaf, .carrot .leaf { fill: light-dark(#6fc27a, #6cc07a); stroke: light-dark(#2f7a48, #2f7447); }
+  .gopher .carrot .root, .carrot .root { fill: light-dark(#ff9d4d, #f79a4f); stroke: light-dark(#b1571a, #a9541d); }
+  .gopher .carrot .line, .carrot .line { fill: none; stroke: light-dark(#b1571a, #a9541d); }
 
   /* It asks the questions. On phones it stands in the free corner below them. */
   .player-ask .gopher { height: 68px; }
   @container (max-width: 560px) { .player-ask .gopher { position: absolute; right: 12px; bottom: 0; height: 54px; } }
 }
 
-/* The first page: two gophers on one line, and a channel between them. They stand for goroutines, so they wear their colors. */
+/* The first page: two gophers in two rooms, and a channel through the wall between them. They stand for goroutines, so they wear their colors. */
 @layer components {
   /* On a short screen everything gets a little smaller, so the buttons are there without scrolling. */
   .handoff { --g: clamp(104px, min(78px + 8vw, 21.5vh), 200px); --hoop: calc(var(--g) * 0.24); --walk: 0.9s; }
   /* The ground goes across the whole window. What stands on it and what is in it share one column. */
-  .handoff-scene { border-bottom: 3px solid var(--color-rule); }
+  .handoff-scene { margin-top: clamp(8px, 2.2vh, 24px); padding-top: 26px; border-bottom: 8px solid var(--color-wall); }
+  .handoff-rooms { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 10px 0; background: var(--color-wall); }
+  .handoff-rooms::before { content: ""; position: absolute; inset: -26px -14px auto; height: 27px; background: var(--color-roof); clip-path: polygon(30px 0, calc(100% - 30px) 0, 100% 100%, 0 100%); }
+  .handoff-room { position: relative; background: var(--color-stage); }
+  .handoff-room svg { position: absolute; }
+  .handoff-room .clock-face { right: 30%; top: 16%; width: calc(var(--g) * 0.3); }
+  .handoff-room .rack { left: 26%; bottom: 0; width: calc(var(--g) * 0.62); }
+  .handoff-room .wood { fill: var(--color-wall); }
+  .handoff-room .hole { fill: var(--color-glass); }
+  .handoff-room .brass { fill: var(--color-brass); }
+  .handoff-room .paper { fill: var(--color-raise); }
+  .handoff-room .hand { fill: none; stroke: var(--color-ink); stroke-width: 3; stroke-linecap: round; }
+  @container (max-width: 760px) { .handoff-room svg { display: none; } }
   .handoff-ground { padding-block: 20px clamp(28px, 4vw, 48px); background: var(--color-stage); }
   .handoff-field { container-type: inline-size; position: relative; width: min(1120px, 100% - 2 * clamp(16px, 3vw, 48px)); margin-inline: auto; --col: 224px; }
   .handoff-scene > .handoff-field { height: calc(var(--g) * 1.26); }
@@ -323,11 +351,12 @@
   .cargo[data-at="home"] { --x: calc(100cqi - var(--home) - var(--g)); }
   .cargo[data-at="channel"] { --x: calc(100cqi - var(--meet) - var(--g)); }
   .cargo[data-at="main"] { --x: var(--meet); transition-duration: 0.65s; }
-  /* The channel is a hoop: a carrot can go through it, but it can't stay there. */
+  /* The channel is a brass opening in the wall: a carrot can go through it, but it can't stay there. */
   .hoop { position: absolute; left: calc(50cqi - var(--hoop) / 2); bottom: 0; width: var(--hoop); height: calc(var(--g) * 0.68); overflow: visible; }
-  .hoop :is(ellipse, path) { fill: none; stroke: var(--color-chan); stroke-width: 4; stroke-linecap: round; transition: fill 0.3s; }
-  .hoop[data-open] ellipse { fill: color-mix(in oklab, var(--color-chan) 30%, transparent); }
-  .hoop text { font: 600 17px var(--font-mono); font-variant-ligatures: none; fill: var(--color-chan); }
+  .hoop ellipse { fill: var(--color-glass); stroke: var(--color-brass); stroke-width: 5; transition: fill 0.3s; }
+  .hoop .rim { fill: none; stroke: var(--color-chan); stroke-width: 8; }
+  .hoop[data-open] ellipse:last-of-type { fill: color-mix(in oklab, var(--color-chan) 30%, var(--color-glass)); }
+  .hoop text { font: 600 17px var(--font-mono); font-variant-ligatures: none; fill: var(--color-chan); stroke: var(--color-stage); stroke-width: 7; stroke-linejoin: round; paint-order: stroke; }
   .handoff [data-gone] { opacity: 0; visibility: hidden; }
 
   .handoff-desk { display: grid; grid-template: "main say worker" 1fr "main next worker" auto / var(--col) minmax(0, 1fr) var(--col); gap: 14px clamp(24px, 6cqi, 88px); }
@@ -349,6 +378,14 @@
     .hoop text { font-size: 21px; }
     .handoff-next { justify-content: start; }
   }
+}
+
+/* The post office from outside. Every lesson has a window, and the light goes on when it's done. */
+@layer components {
+  .facade .front { fill: var(--color-wall); }
+  .facade .top { fill: var(--color-roof); }
+  .facade .window { fill: var(--color-roof); transition: fill 0.4s; }
+  .facade .window[data-lit] { fill: var(--color-lamp); }
 }
 
 /* A lesson in the table of contents. */

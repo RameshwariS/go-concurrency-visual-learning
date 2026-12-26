@@ -7,20 +7,20 @@ const Lane = ({ color, to }: { color: number; to: number }) => (
   <g strokeWidth="4" strokeLinecap="round" style={hue(color)}><path d="M4 22H156" stroke="var(--color-line)" /><path d="M20 15v14M145 15v14" stroke="var(--color-rule)" strokeWidth="2" strokeLinecap="butt" /><path d={`M4 22H${to}`} stroke="var(--c)" /></g>
 );
 const Value = ({ text, x, y }: { text: string; x: number; y: number }) => (
-  <g style={hue(1)}><rect x={x - 14} y={y - 13} width="28" height="26" rx="4" fill="var(--c)" /><text className="mono" textAnchor="middle" x={x} y={y + 5} style={{ fill: "var(--color-on)", fontWeight: 600 }}>{text}</text></g>
+  <g style={hue(1)}><rect x={x - 14} y={y - 13} width="28" height="26" rx="8" fill="var(--c)" /><text className="mono" textAnchor="middle" x={x} y={y + 5} style={{ fill: "var(--color-on)", fontWeight: 600 }}>{text}</text></g>
 );
 
 const items: { art: React.ReactNode; text: string }[] = [
-  { art: <><Lane color={0} to={90} /><Pill name="main" color={0} x={96} /></>, text: "A goroutine on its lane. A solid block means that it can run. The marks along the lane are the steps it will go through." },
+  { art: <><Lane color={0} to={90} /><Pill name="main" color={0} x={96} /></>, text: "A goroutine on its floor. A solid block means that it can run. The marks along the lane are the steps it will go through." },
   { art: <><Lane color={1} to={80} /><Pill name="worker" color={1} x={86} status="blocked" /></>, text: "Stripes mean that it’s waiting. It can’t go on until something else happens." },
   { art: <><Lane color={1} to={100} /><Pill name="worker" color={1} x={104} status="done" /></>, text: "An empty outline means that it’s finished. The names are ours, by the way. Goroutines don’t have names in Go." },
-  { art: <><rect className="gate" x="14" y="15" width="50" height="14" rx="4" /><rect className="gate" x="96" y="3" width="50" height="38" rx="4" /><Value text="7" x={121} y={22} /></>, text: "Channels are always this color. A thin one can’t store anything. A tall one has a buffer, here with the value 7 in it." },
+  { art: <><rect className="gate" x="14" y="16" width="50" height="12" rx="6" /><path className="collar" d="M12 13h54a3 3 0 0 1 0 6H12a3 3 0 0 1 0-6zM12 25h54a3 3 0 0 1 0 6H12a3 3 0 0 1 0-6z" /><rect className="gate" x="96" y="4" width="50" height="36" rx="8" /><path className="collar" d="M94 1h54a3 3 0 0 1 0 6H94a3 3 0 0 1 0-6zM94 37h54a3 3 0 0 1 0 6H94a3 3 0 0 1 0-6z" /><Value text="7" x={121} y={22} /></>, text: "A channel is a brass tube through the floor. A thin one can’t store anything. A tall one has a buffer, here with the value 7 in it." },
   {
     text: "Things that goroutines share: a lock, a counter for a WaitGroup, and a variable.",
     art: (
       <>
-        <g className="box" data-held style={hue(1)}><rect x="2" y="2" width="40" height="40" rx="4" /><path d="M17 20v-4a5 5 0 0 1 10 0v4" /><path className="solid" d="M14 20h16v10h-16z" /></g>
-        <g className="box"><rect x="54" y="5" width="46" height="34" rx="17" /><rect x="112" y="5" width="46" height="34" rx="4" /></g>
+        <g className="box" data-held style={hue(1)}><rect x="2" y="2" width="40" height="40" rx="8" /><path d="M17 20v-4a5 5 0 0 1 10 0v4" /><path className="solid" d="M14 20h16v10h-16z" /></g>
+        <g className="box"><rect x="54" y="5" width="46" height="34" rx="8" /><rect className="clip" x="67" y="1" width="20" height="8" rx="3" /><rect x="112" y="5" width="46" height="34" rx="8" /><path className="spine" d="M120 6v32" /></g>
         {[["2", 77], ["0", 135]].map(([t, x]) => <text key={t} className="mono" textAnchor="middle" x={x} y="28" style={{ fontSize: 17, fontWeight: 600, fill: "var(--color-ink)" }}>{t}</text>)}
       </>
     ),

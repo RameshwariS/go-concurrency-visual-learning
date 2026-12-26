@@ -1,6 +1,6 @@
 import { createHighlighter, type ThemeRegistration } from "shiki";
 
-/** Code is colored by meaning. Go's own words are bold, built-in names are quiet, channels are cyan, and the player colors the running line. */
+/** Code is colored by meaning. Go's own words are bold, built-in names are quiet, channels are brass, and the player colors the running line. */
 export type TokenKind = "plain" | "word" | "quiet" | "channel" | "comment";
 export type CodeToken = [text: string, kind: TokenKind];
 export type CodeLines = CodeToken[][];

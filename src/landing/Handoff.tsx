@@ -13,6 +13,15 @@ const MOOD: Record<State, Mood> = { ready: "calm", running: "calm", waiting: "wa
 const WORDS: Record<State, string> = { ready: "can run", running: "running", waiting: "waiting", handing: "running", finished: "finished", stuck: "stuck" };
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** A sorting rack with capsules in it, so the room looks like a post office. */
+const Rack = () => (
+  <svg className="rack" viewBox="0 0 124 100">
+    <path className="wood" d="M0 4a4 4 0 0 1 4-4h116a4 4 0 0 1 4 4v96h-8v-12H8v12H0z" />
+    {[0, 1, 2, 3, 4, 5].map((i) => <rect key={i} className="hole" x={8 + (i % 3) * 37} y={8 + Math.floor(i / 3) * 38} width="34" height="34" rx="3" />)}
+    {[0, 2, 4].map((i) => <g key={i} transform={`translate(${11 + (i % 3) * 37} ${24 + Math.floor(i / 3) * 38})`}><rect className="paper" width="28" height="16" rx="8" /><path className="brass" d="M7 0v16a8 8 0 0 1 0-16zM21 0v16a8 8 0 0 0 0-16z" /></g>)}
+  </svg>
+);
+
 /** Two gophers stand for two goroutines, and a carrot for the value. The visitor decides who runs first, and sees who has to wait. */
 export function Handoff() {
   const [round, setRound] = useState(START);
@@ -74,7 +83,11 @@ export function Handoff() {
   return (
     <section className="handoff" aria-label="Two goroutines and a carrot">
       <div ref={scene} className="handoff-scene" aria-hidden="true"><div className="handoff-field">
-        <svg className="hoop" viewBox="0 0 34 100" data-open={(round.beat >= 2 && !round.alone) || undefined}><path d="M17 72V99" /><ellipse cx="17" cy="42" rx="14" ry="30" /><text x="17" y="0" textAnchor="middle">ch</text></svg>
+        <div className="handoff-rooms">
+          <div className="handoff-room"><svg className="clock-face" viewBox="0 0 60 60"><circle className="brass" cx="30" cy="30" r="28" /><circle className="paper" cx="30" cy="30" r="22" /><path className="hand" d="M30 17v13l9 6" /></svg></div>
+          <div className="handoff-room"><Rack /></div>
+        </div>
+        <svg className="hoop" viewBox="0 0 34 100" data-open={(round.beat >= 2 && !round.alone) || undefined}><ellipse className="rim" cx="17" cy="42" rx="14" ry="30" /><ellipse cx="17" cy="42" rx="14" ry="30" /><text x="17" y="0" textAnchor="middle">ch</text></svg>
         {actor("main")}
         {actor("worker")}
         <div className="cargo" data-at={round.beat >= 2 && !round.alone ? "main" : stateOf(round, "worker") === "ready" ? "home" : "channel"} data-gone={round.alone || undefined} data-state={stateOf(round, over ? "main" : "worker")}><div className="waddle"><svg viewBox="0 0 48 48"><Carrot /></svg></div></div>

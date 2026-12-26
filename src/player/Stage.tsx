@@ -14,7 +14,9 @@ import { useSize } from "./useSize";
 const WALK: [number, number, number, number] = [0.5, 0, 0.2, 1];
 const BEND = 22;
 /** Everything on the stage has the same small corners. */
-const R = 4;
+const R = 8;
+/** How thick the floors are. */
+const SLAB = 8;
 const INK = { "--c": "var(--color-ink)", "--on": "var(--color-bg)" } as React.CSSProperties;
 
 export function Stage({ session, snap, speed, tall }: { session: Session; snap: Snapshot; speed: number; tall: number }) {
@@ -96,6 +98,9 @@ function Drawing({ session, snap, speed, W, H, tight }: { session: Session; snap
   const pillOf = (id: number) => ({ x: xOf(snap.goroutines[id]), y: Y[laneOf(last.goroutines[id].name).row] });
   const spotOf = (name: string) => { const t = scene.things.find((t) => t.name === name); return t && { x: t.x * W, y: cy(t) }; };
 
+  /** The ceiling between two floors. Whatever goroutines share is built into it. */
+  const ceiling = (row: number) => (Y[row] + Y[row + 1]) / 2;
+
   /** The goroutines this step is about. */
   const acting = new Set(actors(e));
   // One thing at a time: first the goroutine walks to its line, then it uses the channel, then the others notice.
@@ -142,6 +147,9 @@ function Drawing({ session, snap, speed, W, H, tight }: { session: Session; snap
   return (
     <>
       <defs>{scene.lanes.map((l) => <g key={l.color} style={hue(l.color)}><Hatch id={`${hatch}${l.color}`} /></g>)}</defs>
+
+      {/* The floors: every goroutine has a room of its own. */}
+      {Y.slice(1).map((_, row) => <rect key={row} className="slab" y={ceiling(row) - SLAB / 2} width={W} height={SLAB} />)}
       {session.timed && <Clock now={snap.now} speed={speed} still={!before} />}
 
       <g fill="none" stroke="var(--color-line)" strokeWidth="4" strokeLinecap="round">
@@ -215,6 +223,8 @@ function Drawing({ session, snap, speed, W, H, tight }: { session: Session; snap
               transition={reduce ? { duration: 0 } : { ...move, opacity: { duration: 0.15 / speed, delay: lead } }}>
               <g className={nudge && !deadlocked ? "nudge" : undefined} style={{ "--d": `${(nudge ?? 0) * 5}px` } as React.CSSProperties}>
                 <motion.rect initial={false} animate={{ x: -w / 2, y: -h / 2, width: w, height: h }} transition={travel} rx={color === undefined ? h / 2 : R} fill="var(--c)" />
+                {/* The two bands of a capsule. */}
+                <path className="bands" d={`M${4 - w / 2} ${4 - h / 2}v${h - 8}M${w / 2 - 4} ${4 - h / 2}v${h - 8}`} />
                 <text className="mono" textAnchor="middle" y={h < 26 ? 4.5 : 5} style={{ fill: "var(--color-on)", fontWeight: 600, fontSize: h < 26 ? 12.5 : undefined }}>{s}</text>
               </g>
             </motion.g>
@@ -273,14 +283,22 @@ function Drawing({ session, snap, speed, W, H, tight }: { session: Session; snap
     const racing = t.kind === "mem" && run.snapshots.slice(0, snap.index + 1).some((s) => (s.event.type === "read" || s.event.type === "write") && s.event.mem === t.name && s.event.race);
     const { text, bad } = sub();
     const spot = place();
+    const mouth = t.flow === "down" ? -1 : 1;
+    /** Without room beside the tube, its name goes above it, and the stopper has no handle there. */
+    const above = !spot.side && t.kind === "chan" && !t.role;
+    const plate = wide + 19 + Math.max(title().length * 9.6, spot.short ? 0 : text.length * 7.3);
     return (
       <motion.g initial={false} animate={{ opacity: visible ? 1 : 0 }} transition={fade} className={joined ? "joined" : undefined} style={holder !== null ? hue(laneOf(last.goroutines[holder].name).color) : undefined}>
+        {/* A sign on the ceiling, so the name doesn't lie on the floor above. */}
+        {!!spot.side && <rect className="plate" x={spot.side > 0 ? x : x - plate} y={y - (spot.short ? 14 : 21)} width={plate} height={spot.short ? 28 : 42} rx={R} />}
         {t.kind === "chan" && (
           <>
             <rect className="gate" data-state={ch?.state} x={x - wide} y={y - half} width={wide * 2} height={half * 2} rx={R} />
             {/* One place for each value the buffer can hold. */}
             {caps[t.name] > 1 && <path d={Array.from({ length: caps[t.name] - 1 }, (_, i) => `M${x - wide + 2} ${y + (i + 1 - caps[t.name] / 2) * pitch(caps[t.name])}h${wide * 2 - 4}`).join("")} stroke="var(--color-chan)" strokeWidth="1.5" opacity="0.45" />}
-            {ch?.state === "closed" && <path className="shut" d={`M${x - wide} ${y - half - 5}V${y + half + 5}M${x + wide} ${y - half - 5}V${y + half + 5}`} />}
+            {[-1, 1].map((end) => <rect key={end} className="collar" x={x - wide - 3} y={y + end * half - 3} width={wide * 2 + 6} height="6" rx="3" />)}
+            {/* The stopper goes in the end where values come in. */}
+            {ch?.state === "closed" && <path className="shut" d={`M${x - wide + 4} ${y + mouth * (half + 5)}h${wide * 2 - 8}${above && mouth < 0 ? "" : `M${x - 7} ${y + mouth * (half + 11)}h14`}`} />}
           </>
         )}
         {t.kind === "mutex" && (
@@ -292,11 +310,13 @@ function Drawing({ session, snap, speed, W, H, tight }: { session: Session; snap
         )}
         {(t.kind === "wg" || t.kind === "mem") && (
           <g className="box" data-bad={racing || undefined}>
-            <rect x={x - wide} y={y - half} width={wide * 2} height={half * 2} rx={t.kind === "wg" ? half : R} />
+            <rect x={x - wide} y={y - half} width={wide * 2} height={half * 2} rx={R} />
+            {/* A ledger has a spine, and a sign-out board has a clip. */}
+            {t.kind === "mem" ? <path className="spine" d={`M${x - wide + 8} ${y - half + 1}v${half * 2 - 2}`} /> : <rect className="clip" x={x - 10} y={y - half - 4} width="20" height="8" rx="3" />}
             <Roll x={x} y={y + 6} value={String(t.kind === "wg" ? (snap.waitGroups[t.name]?.count ?? 0) : snap.memory[t.name]?.value)} delay={before ? lead + flight * 0.8 : 0} speed={speed} still={!before} />
           </g>
         )}
-        <text x={x + spot.side * (wide + 11)} y={!spot.side ? (t.kind === "chan" && !t.role ? y - half - 6 : y + half + 15) : spot.short ? y + 5 : y - 2} textAnchor={!spot.side ? "middle" : spot.side < 0 ? "end" : "start"} className="mono" stroke={spot.side ? undefined : "var(--color-stage)"} strokeWidth="5" strokeLinejoin="round" style={{ paintOrder: "stroke", fill: t.kind === "chan" ? "var(--color-chan)" : "var(--color-ink)", fontWeight: 600, fontSize: !spot.side ? 12.5 : tight ? 15 : 16 }}>{title()}</text>
+        <text x={x + spot.side * (wide + 11)} y={!spot.side ? (above ? y - half - 10 : y + half + 15) : spot.short ? y + 5 : y - 2} textAnchor={!spot.side ? "middle" : spot.side < 0 ? "end" : "start"} className="mono" stroke={spot.side ? undefined : "var(--color-stage)"} strokeWidth="5" strokeLinejoin="round" style={{ paintOrder: "stroke", fill: t.kind === "chan" ? "var(--color-chan)" : "var(--color-ink)", fontWeight: 600, fontSize: !spot.side ? 12.5 : tight ? 15 : 16 }}>{title()}</text>
         {!spot.short && <text x={x + spot.side * (wide + 11)} y={y + 16} textAnchor={spot.side < 0 ? "end" : "start"} style={bad ? { fill: "var(--color-fault)", fontWeight: 600 } : undefined}>{text}</text>}
       </motion.g>
     );

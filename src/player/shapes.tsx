@@ -21,7 +21,7 @@ export const pillWidth = (name: string) => 50 + name.length * 8;
 /** A goroutine, drawn around 0,0. The group around it says with `data-status` whether it can run. */
 export function PillFace({ name, color, hatch }: { name: string; color: number; /** Id of the stripes in this color. */ hatch: string }) {
   const w = pillWidth(name);
-  const box = { x: -w / 2, y: -PILL / 2, width: w, height: PILL, rx: 4 };
+  const box = { x: -w / 2, y: -PILL / 2, width: w, height: PILL, rx: 8 };
   return (
     <>
       <rect className="body" {...box} />

@@ -18,7 +18,7 @@ export default function Home() {
       <SiteHeader />
       <main id="main">
         <div className="gutter grid justify-items-center gap-5 pt-[clamp(32px,min(4.5vw,6.5vh),64px)] pb-2 text-center">
-          <h1 className="max-w-[17em] text-title font-bold tracking-[-0.022em] text-balance">See what your goroutines are waiting for</h1>
+          <h1 className="max-w-[17em] font-head text-title font-semibold tracking-[-0.022em] text-balance">See what your goroutines are waiting for</h1>
           <p className="read max-w-[62ch] text-balance">Go programs do many things at once, and that’s hard to picture. Here you can watch it happen, in twelve short lessons for beginners.</p>
           <Start />
         </div>

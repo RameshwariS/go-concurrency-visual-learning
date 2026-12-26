@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Facade } from "./Facade";
 import { Gopher } from "./Gopher";
 import { lessons } from "@/content/lessons";
 import { clearProgress, isDone, nextLesson, useProgress } from "@/content/progress";
@@ -14,6 +15,7 @@ export function PathProgress() {
   const started = Object.values(progress).some(Boolean);
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+      <Facade done={lessons.map((l) => isDone(progress[l.slug]))} />
       <Link href={next ? `/learn/${next.slug}/` : "/sandbox/"} className="btn btn-solid">
         {next ? `${started ? "Continue with" : "Start with"} ${next.title}` : "Write your own in the sandbox"}
       </Link>
